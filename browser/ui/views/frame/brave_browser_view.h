@@ -119,6 +119,7 @@ class BraveBrowserView : public BrowserView,
 
   // BrowserView overrides:
   void StartTabCycling() override;
+  std::vector<ContentsWebView*> GetAllVisibleContentsWebViews() override;
   views::View* GetAnchorViewForBraveVPNPanel();
   gfx::Rect GetShieldsBubbleRect() override;
 #if BUILDFLAG(ENABLE_SPEEDREADER)
@@ -288,6 +289,9 @@ class BraveBrowserView : public BrowserView,
                                             bool visible) override;
   void ShowSplitView(bool focus_active_view) override;
   void HideSplitView() override;
+  void UpdateActiveTabInSplitView() override;
+  bool IsTabChangeInSplitView(content::WebContents* old_contents,
+                              content::WebContents* new_contents) override;
   void ReparentTopContainerForEndOfImmersive() override;
   bool ShouldDrawTabStrokes() const override;
   void UpdateTabSearchBubbleHost() override;

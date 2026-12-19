@@ -1,0 +1,19 @@
+# Copyright (c) 2026 The Brave Authors. All rights reserved.
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this file,
+# You can obtain one at https://mozilla.org/MPL/2.0/.
+
+substitutions:
+  - description: |
+      Find the tabs below others in any Brave split.
+
+      Brave has a contents container view for each of the up to four tabs of a
+      split, so the last one isn't always shown, and a grid split has tabs
+      below others in both layouts.
+    regex:
+      re_pattern: '(bool TabModalDialogHost::IsBottomTabInSplit\(\) \{\n).*?\n\}'
+      re_flags: [DOTALL]
+      replace: |-
+        \1  return BraveIsBottomTabInSplit(*browser_view_->multi_contents_view(),
+                                         contents_container_view_);
+        }

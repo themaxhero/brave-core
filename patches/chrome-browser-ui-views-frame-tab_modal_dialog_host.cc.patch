@@ -1,0 +1,17 @@
+diff --git a/chrome/browser/ui/views/frame/tab_modal_dialog_host.cc b/chrome/browser/ui/views/frame/tab_modal_dialog_host.cc
+index 7ad0e2b5aa68192110b721666509c2bc97d285da..f67b753ff86f01d40af5bc27661afcc898f2c5b5 100644
+--- a/chrome/browser/ui/views/frame/tab_modal_dialog_host.cc
++++ b/chrome/browser/ui/views/frame/tab_modal_dialog_host.cc
+@@ -161,10 +161,6 @@ void TabModalDialogHost::NotifyPositionRequiresUpdate() {
+ }
+ 
+ bool TabModalDialogHost::IsBottomTabInSplit() {
+-  auto* multi_contents_view = browser_view_->multi_contents_view();
+-  return multi_contents_view->IsInSplitView() &&
+-         multi_contents_view->GetSplitLayout() ==
+-             split_tabs::SplitTabLayout::kStacked &&
+-         contents_container_view_ ==
+-             multi_contents_view->contents_container_views().back();
++  return BraveIsBottomTabInSplit(*browser_view_->multi_contents_view(),
++                                 contents_container_view_);
+ }

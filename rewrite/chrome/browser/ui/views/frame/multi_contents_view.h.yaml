@@ -88,3 +88,37 @@ substitutions:
     add_friend:
       class_name: MultiContentsView
       friend_type: class BraveMultiContentsView
+
+  - description: |
+      Make `SetActiveIndex` virtual.
+
+      `BraveMultiContentsView` overrides the split view hooks that assume two
+      contents views to lay out splits of up to four tabs as a grid.
+    make_virtual:
+      class_name: MultiContentsView
+      method_name: SetActiveIndex
+
+  - description: Make `CloseSplitView` virtual for grid splits.
+    make_virtual:
+      class_name: MultiContentsView
+      method_name: CloseSplitView
+
+  - description: Make `UpdateSplitVisualData` virtual for grid splits.
+    make_virtual:
+      class_name: MultiContentsView
+      method_name: UpdateSplitVisualData
+
+  - description: Make `OnNtpFooterFocused` virtual for grid splits.
+    make_virtual:
+      class_name: MultiContentsView
+      method_name: OnNtpFooterFocused
+
+  - description: Make `OnActorOverlayFocused` virtual for grid splits.
+    make_virtual:
+      class_name: MultiContentsView
+      method_name: OnActorOverlayFocused
+
+  - description: Make `OnReadAnythingOverlayFocused` virtual for grid splits.
+    make_virtual:
+      class_name: MultiContentsView
+      method_name: OnReadAnythingOverlayFocused

@@ -8,3 +8,21 @@ substitutions:
     make_virtual:
       class_name: BrowserView
       method_name: 'CreateMacOverlayView'
+
+  - description: |
+      Make the split view hooks that assume two visible contents virtual.
+
+      BraveBrowserView overrides them for splits of up to four tabs.
+    make_virtual:
+      class_name: BrowserView
+      method_name: GetAllVisibleContentsWebViews
+
+  - description: Make `UpdateActiveTabInSplitView` virtual for grid splits.
+    make_virtual:
+      class_name: BrowserView
+      method_name: UpdateActiveTabInSplitView
+
+  - description: Make `IsTabChangeInSplitView` virtual for grid splits.
+    make_virtual:
+      class_name: BrowserView
+      method_name: IsTabChangeInSplitView

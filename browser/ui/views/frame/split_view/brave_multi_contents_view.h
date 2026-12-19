@@ -6,10 +6,13 @@
 #ifndef BRAVE_BROWSER_UI_VIEWS_FRAME_SPLIT_VIEW_BRAVE_MULTI_CONTENTS_VIEW_H_
 #define BRAVE_BROWSER_UI_VIEWS_FRAME_SPLIT_VIEW_BRAVE_MULTI_CONTENTS_VIEW_H_
 
+#include <memory>
+#include <optional>
 #include <vector>
 
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
+#include "brave/browser/ui/views/frame/split_view/brave_multi_contents_grid_resize_area.h"
 #include "chrome/browser/ui/views/frame/multi_contents_view.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/gfx/geometry/rounded_corners_f.h"
@@ -19,19 +22,37 @@ FORWARD_DECLARE_TEST(SidebarBrowserWithWebPanelTest, WebPanelTest);
 }  // namespace sidebar
 
 class BraveContentsContainerView;
+class BrowserView;
+class MultiContentsViewDelegate;
+
+namespace content {
+class WebContents;
+}  // namespace content
 
 namespace views {
 class WebView;
 }  // namespace views
 
-class BraveMultiContentsView : public MultiContentsView {
+class BraveMultiContentsView
+    : public MultiContentsView,
+      public BraveMultiContentsGridResizeArea::Delegate {
   METADATA_HEADER(BraveMultiContentsView, MultiContentsView)
 
  public:
   static BraveMultiContentsView* From(MultiContentsView* view);
 
-  using MultiContentsView::MultiContentsView;
+  BraveMultiContentsView(BrowserView* browser_view,
+                         std::unique_ptr<MultiContentsViewDelegate> delegate);
   ~BraveMultiContentsView() override;
+
+  // Prepares the contents container views to show `split_contents`, the
+  // contents of a split's tabs in order. Detaches the web contents that would
+  // otherwise be shown twice and hides the views past the split's tabs.
+  void PrepareSplitContents(
+      const std::vector<content::WebContents*>& split_contents);
+
+  // Returns true when showing a split of more than two tabs as a grid.
+  bool IsGridSplitView() const;
 
   void UseContentsContainerViewForWebPanel();
   void SetWebPanelContents(content::WebContents* web_contents);
@@ -59,6 +80,16 @@ class BraveMultiContentsView : public MultiContentsView {
   ContentsWebView* GetActiveContentsView() const override;
   ContentsContainerView* GetContentsContainerViewFor(
       content::WebContents* web_contents) const override;
+  void CloseSplitView() override;
+  void SetActiveIndex(int index) override;
+  void UpdateSplitVisualData(
+      const split_tabs::SplitTabVisualData& visual_data) override;
+
+  // BraveMultiContentsGridResizeArea::Delegate:
+  void OnGridResize(int resize_amount, bool done_resizing) override;
+  void ResetGridRatio() override;
+  double GetGridRatio() const override;
+  int GetGridSize() const override;
 
  private:
   friend class SplitViewBrowserTest;
@@ -70,19 +101,50 @@ class BraveMultiContentsView : public MultiContentsView {
   // MultiContentsView:
   views::ProposedLayout CalculateProposedLayout(
       const views::SizeBounds& size_bounds) const override;
+  void BeforeApplyLayout(const views::ProposedLayout& layout) override;
   void ResetResizeArea() override;
   void UpdateContentsBorderAndOverlay() override;
   void OnWebContentsFocused(views::WebView* web_view) override;
+  void OnNtpFooterFocused(views::WebView* web_view) override;
+  void OnActorOverlayFocused(views::WebView* web_view) override;
+  void OnReadAnythingOverlayFocused(ContentsContainerView* container,
+                                    views::WebView* web_view) override;
   void ExecuteOnEachVisibleContentsView(
       base::RepeatingCallback<void(ContentsWebView*)> callback) override;
 
   int GetWebPanelWidth() const;
+
+  // Returns the number of tabs of the split shown, or 1 when not in split.
+  size_t GetSplitTabCount() const;
+
+  // Replaces the bounds of the contents container views and resize areas in
+  // `layouts`, computed by the base class for two tabs, with a grid when
+  // showing more than two tabs.
+  void CalculateGridLayout(views::ProposedLayout& layouts) const;
+
+  void UpdateGridResizeArea();
+
+  // Notifies the split's tab that a view hosted by the contents container view
+  // holding `focused_view` got focus, unless that container is the active one.
+  void MaybeFocusInactiveGridContents(views::View* focused_view);
+
+  // Swaps the contents container views at `index1` and `index2`.
+  void SwapContentsContainerViews(size_t index1, size_t index2);
+
+  void UpdateGridRatio(double grid_ratio, bool done_resizing);
 
   std::vector<ContentsContainerView*> contents_container_views_for_testing()
       const {
     return std::vector<ContentsContainerView*>(
         contents_container_views_.begin(), contents_container_views_.end());
   }
+
+  raw_ptr<BraveMultiContentsGridResizeArea> grid_resize_area_ = nullptr;
+  std::optional<int> initial_grid_start_size_on_resize_;
+
+  // The corner radii last given to UpdateContentsCornerRadii(), applied again
+  // when the split layout changes.
+  std::optional<gfx::RoundedCornersF> contents_corner_radii_;
 
   int web_panel_width_ = 0;
   bool web_panel_on_left_ = false;

@@ -9,6 +9,8 @@ source_set("split_view") {
   sources = [
     "brave_contents_container_view.cc",
     "brave_contents_container_view.h",
+    "brave_multi_contents_grid_resize_area.cc",
+    "brave_multi_contents_grid_resize_area.h",
     "brave_multi_contents_view.cc",
     "brave_multi_contents_view.h",
     "brave_multi_contents_view_delegate_impl.cc",
@@ -18,10 +20,14 @@ source_set("split_view") {
   ]
 
   deps = [
+    "//base",
     "//brave/browser/ui/sidebar",
+    "//brave/browser/ui/split_view",
     "//brave/browser/ui/tabs:tab_model",
+    "//brave/browser/ui/tabs:tab_strip",
     "//brave/browser/ui/views/frame",
     "//brave/components/vector_icons",
+    "//chrome/app:generated_resources",
     "//chrome/browser/devtools",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/ui:ui_features",
@@ -40,8 +46,14 @@ source_set("split_view") {
     "//chrome/browser/ui/views/frame:multi_contents_view_mini_toolbar",
     "//chrome/browser/ui/views/frame:scrim_view",
     "//chrome/browser/ui/views/frame:themed_background",
+    "//components/split_tabs",
+    "//components/tabs:public",
+    "//content/public/browser",
+    "//ui/base",
     "//ui/base/metadata",
     "//ui/compositor",
+    "//ui/events",
+    "//ui/gfx/geometry",
     "//ui/views",
   ]
 

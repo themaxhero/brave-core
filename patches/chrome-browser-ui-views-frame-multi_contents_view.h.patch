@@ -1,5 +1,5 @@
 diff --git a/chrome/browser/ui/views/frame/multi_contents_view.h b/chrome/browser/ui/views/frame/multi_contents_view.h
-index e39f000c2a9df3a6bc7b65f33a0d6f100840939a..f2df0a33b11048f3f2d4018761299f11b4b91f54 100644
+index e39f000c2a9df3a6bc7b65f33a0d6f100840939a..88dc547d6b3355b154129bdebc0c67598dc98624 100644
 --- a/chrome/browser/ui/views/frame/multi_contents_view.h
 +++ b/chrome/browser/ui/views/frame/multi_contents_view.h
 @@ -64,7 +64,7 @@ class MultiContentsView
@@ -28,6 +28,29 @@ index e39f000c2a9df3a6bc7b65f33a0d6f100840939a..f2df0a33b11048f3f2d4018761299f11
  
    // Returns the currently inactive ContentsWebView.
    ContentsWebView* GetInactiveContentsView() const;
+@@ -103,7 +103,7 @@ class MultiContentsView
+ 
+   // Preserves the active WebContents and hides the second ContentsContainerView
+   // and resize handle.
+-  void CloseSplitView();
++  virtual void CloseSplitView();
+ 
+   // Visually swaps the two contents of the active split view by doing an
+   // in-place swap of contents_container_views_, while also reordering the view
+@@ -117,11 +117,11 @@ class MultiContentsView
+   void SetWebContentsAtIndex(content::WebContents* web_contents, int index);
+ 
+   // Sets the index of the active contents view within contents_views_.
+-  void SetActiveIndex(int index);
++  virtual void SetActiveIndex(int index);
+   int GetActiveIndex() const { return active_index_; }
+ 
+   // Updates the size and layout of the contents views based on |visual_data|.
+-  void UpdateSplitVisualData(const split_tabs::SplitTabVisualData& visual_data);
++  virtual void UpdateSplitVisualData(const split_tabs::SplitTabVisualData& visual_data);
+ 
+   split_tabs::SplitTabLayout GetSplitLayout() const {
+     return visual_data_.split_layout();
 @@ -133,7 +133,7 @@ class MultiContentsView
  
    // Helper method to execute an arbitrary callback on each visible contents
@@ -48,15 +71,21 @@ index e39f000c2a9df3a6bc7b65f33a0d6f100840939a..f2df0a33b11048f3f2d4018761299f11
    FRIEND_TEST_ALL_PREFIXES(MultiContentsViewBrowserTest, DropTargetLayout);
    FRIEND_TEST_ALL_PREFIXES(MultiContentsViewBrowserTest,
                             LeadingSeparatorLayout);
-@@ -262,7 +265,7 @@ class MultiContentsView
+@@ -262,10 +265,10 @@ class MultiContentsView
  
    int GetInactiveIndex() const;
  
 -  void OnWebContentsFocused(views::WebView*);
+-  void OnNtpFooterFocused(views::WebView*);
+-  void OnActorOverlayFocused(views::WebView*);
+-  void OnReadAnythingOverlayFocused(ContentsContainerView* container,
 +  virtual void OnWebContentsFocused(views::WebView*);
-   void OnNtpFooterFocused(views::WebView*);
-   void OnActorOverlayFocused(views::WebView*);
-   void OnReadAnythingOverlayFocused(ContentsContainerView* container,
++  virtual void OnNtpFooterFocused(views::WebView*);
++  virtual void OnActorOverlayFocused(views::WebView*);
++  virtual void OnReadAnythingOverlayFocused(ContentsContainerView* container,
+                                     views::WebView* web_view);
+ 
+   ViewSizes GetViewSizes(gfx::Rect available_space) const;
 @@ -279,7 +282,7 @@ class MultiContentsView
    // `MultiContentsView`. Returns 0 if not in a split view.
    int GetMinViewSize(gfx::Rect available_space) const;

@@ -1,5 +1,5 @@
 diff --git a/chrome/browser/ui/views/frame/multi_contents_view.cc b/chrome/browser/ui/views/frame/multi_contents_view.cc
-index a756f076ffce50efa86bb84421b4ff8a77e8c581..325ee3c850868de09e749601b919dbdacb107dcd 100644
+index a756f076ffce50efa86bb84421b4ff8a77e8c581..e2d494a8c021f72b7022c1025f7c4a4b371d8cb7 100644
 --- a/chrome/browser/ui/views/frame/multi_contents_view.cc
 +++ b/chrome/browser/ui/views/frame/multi_contents_view.cc
 @@ -79,7 +79,7 @@ MultiContentsView::MultiContentsView(
@@ -11,12 +11,42 @@ index a756f076ffce50efa86bb84421b4ff8a77e8c581..325ee3c850868de09e749601b919dbda
    contents_container_views_[0]
        ->contents_view()
        ->set_is_primary_web_contents_for_window(true);
-@@ -88,7 +88,7 @@ MultiContentsView::MultiContentsView(
+@@ -88,8 +88,10 @@ MultiContentsView::MultiContentsView(
    resize_area_->SetVisible(false);
  
    contents_container_views_.push_back(
 -      AddChildView(std::make_unique<ContentsContainerView>(browser_view_)));
 +      AddChildView(std::make_unique<BraveContentsContainerView>(browser_view_)));
    contents_container_views_[1]->SetVisible(false);
++  BraveAddGridContentsContainerViews(*this, browser_view_,
++                                     contents_container_views_);
  
    drop_target_view_ =
+       AddChildView(std::make_unique<MultiContentsDropTargetView>());
+@@ -262,12 +264,13 @@ bool MultiContentsView::IsInSplitView() const {
+ void MultiContentsView::SetWebContentsAtIndex(
+     content::WebContents* web_contents,
+     int index) {
+-  CHECK(index >= 0 && index < 2);
++  CHECK(index >= 0 &&
++        static_cast<size_t>(index) < contents_container_views_.size());
+   contents_container_views_[index]->contents_view()->SetWebContents(
+       web_contents);
+ 
+-  if (index == 1 && !contents_container_views_[1]->GetVisible()) {
+-    contents_container_views_[1]->SetVisible(true);
++  if (index >= 1 && !contents_container_views_[index]->GetVisible()) {
++    contents_container_views_[index]->SetVisible(true);
+     resize_area_->SetVisible(true);
+     UpdateContentsBorderAndOverlay();
+   }
+@@ -333,7 +336,8 @@ void MultiContentsView::SwapContentsInSplitView() {
+ void MultiContentsView::SetActiveIndex(int index) {
+   // Index should never be less than 0 or equal to or greater than the total
+   // number of contents views.
+-  CHECK(index >= 0 && index < 2);
++  CHECK(index >= 0 &&
++        static_cast<size_t>(index) < contents_container_views_.size());
+   // We will only activate a visible contents view.
+   CHECK(contents_container_views_[index]->GetVisible());
+   active_index_ = index;

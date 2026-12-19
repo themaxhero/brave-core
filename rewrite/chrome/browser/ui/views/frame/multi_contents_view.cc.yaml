@@ -1,0 +1,41 @@
+# Copyright (c) 2026 The Brave Authors. All rights reserved.
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this file,
+# You can obtain one at https://mozilla.org/MPL/2.0/.
+
+substitutions:
+  - description: Use BraveContentsContainerView for the contents containers.
+    count: 2
+    regex:
+      re_pattern: 'AddChildView\(std::make_unique<ContentsContainerView>\(browser_view_\)\)\);'
+      replace: 'AddChildView(std::make_unique<BraveContentsContainerView>(browser_view_)));'
+
+  - description: |
+      Create a contents container view for each tab a Brave split can hold.
+
+      This runs before the constructor subscribes to the focus callbacks of
+      every container view.
+    regex:
+      re_pattern: '(BraveContentsContainerView>\(browser_view_\)\)\);\n  contents_container_views_\[1\]->SetVisible\(false\);\n)'
+      replace: |
+        \1  BraveAddGridContentsContainerViews(*this, browser_view_,
+                                             contents_container_views_);
+
+  - description: |
+      Accept the index of any contents container view, as Brave splits can
+      hold up to four tabs.
+    count: 2
+    regex:
+      re_pattern: 'CHECK\(index >= 0 && index < 2\);'
+      replace: |-
+        CHECK(index >= 0 &&
+                static_cast<size_t>(index) < contents_container_views_.size());
+
+  - description: |
+      Show the contents container view of any tab past the first one of a
+      split, not only the second.
+    regex:
+      re_pattern: 'if \(index == 1 && !contents_container_views_\[1\]->GetVisible\(\)\) \{\n    contents_container_views_\[1\]->SetVisible\(true\);'
+      replace: |-
+        if (index >= 1 && !contents_container_views_[index]->GetVisible()) {
+            contents_container_views_[index]->SetVisible(true);

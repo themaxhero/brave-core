@@ -74,9 +74,11 @@
 #include "chrome/browser/ui/side_panel/side_panel_entry.h"
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/browser/ui/tabs/features.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/views/frame/browser_frame_view.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/browser_widget.h"
+#include "chrome/browser/ui/views/frame/contents_container_view.h"
 #include "chrome/browser/ui/views/frame/contents_web_view.h"
 #include "chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.h"
 #include "chrome/browser/ui/views/frame/layout/browser_view_layout.h"
@@ -94,6 +96,7 @@
 #include "components/javascript_dialogs/tab_modal_dialog_manager.h"
 #include "components/omnibox/browser/location_bar_model.h"
 #include "components/permissions/permission_request_manager.h"
+#include "components/tabs/public/split_tab_data.h"
 #include "components/tabs/public/tab_interface.h"
 #include "components/web_modal/web_contents_modal_dialog_manager.h"
 #include "content/public/browser/page_navigator.h"
@@ -657,11 +660,16 @@ void BraveBrowserView::UpdateReaderModeToolbar() {
 
   // Need to update inactive split tabs' reader mode toolbar because
   // it's also visible.
-  auto* contents_container = BraveContentsContainerView::From(
-      GetBraveMultiContentsView()->GetInactiveContentsContainerView());
-  auto* reader_mode_toolbar = contents_container->reader_mode_toolbar();
-  reader_mode_toolbar->SetVisible(
-      is_distilled(contents_container->contents_view()->web_contents()));
+  auto* multi_contents_view = GetBraveMultiContentsView();
+  for (ContentsContainerView* container :
+       multi_contents_view->contents_container_views()) {
+    if (container == multi_contents_view->GetActiveContentsContainerView()) {
+      continue;
+    }
+    auto* contents_container = BraveContentsContainerView::From(container);
+    contents_container->reader_mode_toolbar()->SetVisible(
+        is_distilled(contents_container->contents_view()->web_contents()));
+  }
 }
 #endif  // BUILDFLAG(ENABLE_SPEEDREADER)
 
@@ -970,6 +978,18 @@ void BraveBrowserView::OnWidgetWindowModalVisibilityChanged(
 }
 
 void BraveBrowserView::ShowSplitView(bool focus_active_view) {
+  // Brave splits can hold up to four tabs. Get the contents views ready for
+  // the split's tabs before the base class shows them.
+  TabStripModel* tab_strip_model = browser()->tab_strip_model();
+  const tabs::TabInterface* active_tab = tab_strip_model->GetActiveTab();
+  CHECK(active_tab && active_tab->GetSplit());
+  std::vector<content::WebContents*> split_contents;
+  for (tabs::TabInterface* tab :
+       tab_strip_model->GetSplitData(*active_tab->GetSplit())->ListTabs()) {
+    split_contents.push_back(tab->GetContents());
+  }
+  GetBraveMultiContentsView()->PrepareSplitContents(split_contents);
+
   BrowserView::ShowSplitView(focus_active_view);
 
   UpdateRoundedCornersUI();
@@ -979,6 +999,67 @@ void BraveBrowserView::HideSplitView() {
   BrowserView::HideSplitView();
 
   UpdateRoundedCornersUI();
+}
+
+void BraveBrowserView::UpdateActiveTabInSplitView() {
+  BrowserView::UpdateActiveTabInSplitView();
+
+  // Upstream only moves the focus away from the one contents view it considers
+  // inactive, but a grid split has more.
+  if (!GetWidget()->IsActive()) {
+    return;
+  }
+  ContentsWebView* active_contents_view =
+      multi_contents_view_->GetActiveContentsView();
+  for (ContentsContainerView* container :
+       multi_contents_view_->contents_container_views()) {
+    if (container->GetVisible() &&
+        container->contents_view() != active_contents_view &&
+        container->contents_view()->HasFocus()) {
+      active_contents_view->RequestFocus();
+      return;
+    }
+  }
+}
+
+bool BraveBrowserView::IsTabChangeInSplitView(
+    content::WebContents* old_contents,
+    content::WebContents* new_contents) {
+  if (BrowserView::IsTabChangeInSplitView(old_contents, new_contents)) {
+    return true;
+  }
+
+  // In a grid split, the new tab can be in any of the other contents views.
+  if (!new_contents || !multi_contents_view_->IsInSplitView() ||
+      multi_contents_view_->GetActiveContentsView()->web_contents() !=
+          old_contents) {
+    return false;
+  }
+  return std::ranges::any_of(
+      multi_contents_view_->contents_container_views(),
+      [new_contents](const ContentsContainerView* container) {
+        return container->GetVisible() &&
+               container->contents_view()->web_contents() == new_contents;
+      });
+}
+
+std::vector<ContentsWebView*>
+BraveBrowserView::GetAllVisibleContentsWebViews() {
+  std::vector<ContentsWebView*> contents_views =
+      BrowserView::GetAllVisibleContentsWebViews();
+  if (!multi_contents_view_->IsInSplitView()) {
+    return contents_views;
+  }
+
+  // Upstream only gives the two contents views of a split of two tabs.
+  for (ContentsContainerView* container :
+       multi_contents_view_->contents_container_views()) {
+    if (container->GetVisible() &&
+        !std::ranges::contains(contents_views, container->contents_view())) {
+      contents_views.push_back(container->contents_view());
+    }
+  }
+  return contents_views;
 }
 
 void BraveBrowserView::ReparentTopContainerForEndOfImmersive() {
