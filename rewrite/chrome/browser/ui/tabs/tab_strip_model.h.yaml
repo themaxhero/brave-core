@@ -60,3 +60,10 @@ substitutions:
       class_name: TabStripModel
       code: |
         gfx::Range InsertDetachedTreeTabNodeAt(std::unique_ptr<DetachedTabCollection> tree_node, int index);
+
+  - description: |
+      Make RemoveSplitImpl virtual so Brave can regroup the tabs left in a
+      split of more than two tabs.
+    make_virtual:
+      class_name: TabStripModel
+      method_name: 'RemoveSplitImpl'

@@ -15,6 +15,9 @@ namespace split_view::features {
 // pane when the split view is linked.
 BASE_DECLARE_FEATURE(kSplitViewLink);
 
+// Lets a split view hold up to four tabs, laid out as a 2x2 grid.
+BASE_DECLARE_FEATURE(kSplitViewGrid);
+
 }  // namespace split_view::features
 
 #endif  // BRAVE_BROWSER_UI_SPLIT_VIEW_SPLIT_VIEW_FEATURES_H_

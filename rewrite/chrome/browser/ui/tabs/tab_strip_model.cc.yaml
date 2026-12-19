@@ -106,3 +106,52 @@ substitutions:
                 continue;
               }
               \1
+
+  - description: |
+      Let new splits hold up to split_tabs::kMaxTabsInSplit tabs.
+
+      Brave lays out splits of more than two tabs as a 2x2 grid.
+    regex:
+      re_pattern: 'CHECK\(indices\.size\(\) == 1u \|\| indices\.size\(\) == 2u\)'
+      replace: 'CHECK(indices.size() >= 1u && indices.size() <= split_tabs::kMaxTabsInSplit)'
+
+  - description: Let restored splits hold up to split_tabs::kMaxTabsInSplit tabs.
+    regex:
+      re_pattern: 'CHECK_EQ\(indices\.size\(\), 2u\);'
+      replace: 'CHECK(indices.size() >= 2u && indices.size() <= split_tabs::kMaxTabsInSplit);'
+
+  - description: |
+      Keep a split's tabs selected when they are the only selected tabs.
+
+      Upstream assumes a split holds two tabs.
+    regex:
+      re_pattern: '\(selection_model_\.size\(\) == 2 && tab->GetSplit\(\)\.has_value\(\)\)'
+      replace: |-
+        (tab->GetSplit().has_value() &&
+                      selection_model_.size() ==
+                          GetSplitData(tab->GetSplit().value())->ListTabs().size())
+
+  - description: |
+      Keep the active tab in the indices of a new split of more than two tabs.
+
+      AddToNewSplit() only adds the active tab back when given a single index.
+    regex:
+      re_pattern: '(  std::erase_if\(indices,\n\s+\[this\]\(int tab_index\) \{ return tab_index == active_index\(\); \}\);\n)'
+      replace: |
+        \1  indices = BraveGetIndicesForNewSplit(std::move(indices), active_index());
+
+  - description: |
+      Unsplit a split of more than two tabs when one of its tabs moves within
+      it, as such a move can't keep the split's grid in order.
+    regex:
+      re_pattern: '(  if \(tab->IsSplit\(\) &&\n\s+tab->GetSplit\(\) == GetTabAtIndex\(final_index\)->GetSplit\(\) &&\n\s+!pinned_state_changed && !group_state_changed)\) \{'
+      replace: |-
+        \1 &&
+              GetSplitData(tab->GetSplit().value())->ListTabs().size() <= 2u) {
+
+  - description: |
+      Sort the indices of an updated split, which can be out of order when the
+      split has more than two tabs.
+    regex:
+      re_pattern: '(\n  // Insert the active index into the sorted `indices`\.\n)'
+      replace: "\n  std::ranges::sort(split_indices);\\1"

@@ -5,17 +5,36 @@
 
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 
+#include <algorithm>
 #include <memory>
 #include <optional>
 #include <utility>
 #include <variant>
+#include <vector>
 
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/ptr_util.h"
 #include "brave/components/tabs/public/tree_tab_node_tab_collection.h"
 #include "chrome/browser/ui/views/tabs/dragging/tab_drag_controller.h"
+#include "components/split_tabs/split_tab_visual_data.h"
 #include "components/tabs/public/tab_strip_collection.h"
+
+namespace {
+
+// Upstream removes the active tab from the indices of a new split, as
+// AddToNewSplit() adds it back to a single index. A split of more than two tabs
+// passes all of its indices, so put the active tab back in.
+std::vector<int> BraveGetIndicesForNewSplit(std::vector<int> indices,
+                                            int active_index) {
+  if (indices.size() < 2u) {
+    return indices;
+  }
+  indices.insert(std::ranges::lower_bound(indices, active_index), active_index);
+  return indices;
+}
+
+}  // namespace
 
 #include <chrome/browser/ui/tabs/tab_strip_model.cc>  // IWYU pragma: export
 

@@ -135,10 +135,14 @@ if (!is_android) {
     ]
 
     deps = [
+      "//base",
+      "//brave/browser/ui/split_view",
       "//brave/components/tabs",
       "//chrome/browser/ui:browser_window_header",
       "//chrome/browser/ui/tabs:features",
       "//chrome/browser/ui/tabs:tab_strip",
+      "//components/split_tabs",
+      "//components/tabs:public",
     ]
 
     public_deps = [

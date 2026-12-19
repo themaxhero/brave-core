@@ -1,0 +1,21 @@
+diff --git a/components/split_tabs/split_tab_visual_data.h b/components/split_tabs/split_tab_visual_data.h
+index 5d14b4e38373ead928a469e954d60c10678ea472..50d2546c27c6b343770d943bc1f6995e802da3ad 100644
+--- a/components/split_tabs/split_tab_visual_data.h
++++ b/components/split_tabs/split_tab_visual_data.h
+@@ -49,10 +49,16 @@ class SplitTabVisualData {
+   friend bool operator==(const SplitTabVisualData&,
+                          const SplitTabVisualData&) = default;
+ 
++  void set_grid_ratio(double grid_ratio) { grid_ratio_ = grid_ratio; }
++  double grid_ratio() const { return grid_ratio_; }
++
+  private:
+   SplitTabLayout split_layout_;
+   // ratio of the first split tab's width to the available width.
+   double split_ratio_ = 0.5;
++  // Ratio of the first two tabs' size to the available size, in a
++  // split of more than two tabs.
++  double grid_ratio_ = 0.5;
+ };
+ 
+ }  // namespace split_tabs

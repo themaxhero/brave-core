@@ -11,5 +11,6 @@ namespace split_view::features {
 // When enabled, allows navigation from the left pane to redirect to the right
 // pane when the split view is linked.
 BASE_FEATURE(kSplitViewLink, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kSplitViewGrid, base::FEATURE_ENABLED_BY_DEFAULT);
 
 }  // namespace split_view::features

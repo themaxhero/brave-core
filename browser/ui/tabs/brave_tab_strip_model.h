@@ -7,6 +7,7 @@
 #define BRAVE_BROWSER_UI_TABS_BRAVE_TAB_STRIP_MODEL_H_
 
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 #include "base/callback_list.h"
@@ -17,6 +18,9 @@
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
 #include "components/prefs/pref_member.h"
+#include "components/split_tabs/split_tab_id.h"
+#include "components/split_tabs/split_tab_visual_data.h"
+#include "components/tabs/public/tab_interface.h"
 
 class TreeTabModel;
 
@@ -82,6 +86,16 @@ class BraveTabStripModel : public TabStripModel {
   // split tabs.
   bool IsOnlyActiveTabAndTreeDescendantsSelected();
 
+  // Returns true when splits can hold more than two tabs, laid out as a grid.
+  // Tree tabs don't support it.
+  bool SupportsSplitViewGrid() const;
+
+  // Updates the ratio dividing the first two tabs of a split of more than two
+  // tabs from the others.
+  void UpdateSplitGridRatio(split_tabs::SplitTabId split_id,
+                            double grid_ratio,
+                            bool is_intermediate);
+
   // TabStripModel:
   void SelectRelativeTab(TabRelativeDirection direction,
                          TabStripUserGestureDetails detail) override;
@@ -111,6 +125,18 @@ class BraveTabStripModel : public TabStripModel {
 
   void SetSplitPinnedImplForTesting(split_tabs::SplitTabId split, bool pinned);
 
+  // TabStripModel:
+  void RemoveSplitImpl(split_tabs::SplitTabId split_id,
+                       SplitTabChange::SplitTabRemoveReason reason) override;
+
+  // Splits again the tabs left in a split of more than two tabs once one of
+  // them has left it, e.g. it was closed or moved away.
+  void MaybeRegroupSplitTabs(std::vector<tabs::TabHandle> tabs_in_split,
+                             split_tabs::SplitTabVisualData visual_data);
+
+  // Removes the splits that tree tabs don't support.
+  void RemoveSplitsWithMoreThanTwoTabs();
+
   // List of tab indexes sorted by most recently used
   std::vector<int> mru_cycle_list_;
 
@@ -132,6 +158,8 @@ class BraveTabStripModel : public TabStripModel {
       tree_tab_node_moved_subscription_;
   std::unique_ptr<base::CallbackListSubscription>
       tree_tab_node_children_changed_subscription_;
+
+  base::WeakPtrFactory<BraveTabStripModel> weak_factory_{this};
 };
 
 #endif  // BRAVE_BROWSER_UI_TABS_BRAVE_TAB_STRIP_MODEL_H_

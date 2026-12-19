@@ -830,6 +830,18 @@ Or change later at <ph name="SETTINGS_EXTENIONS_LINK">$2<ex>brave://settings/ext
         <message name="IDS_SPLIT_VIEW_A11Y_SEPARATOR_MENU_BUTTON" desc="The a11y text for the separator menu button in split view">
           Split view menu button
         </message>
+        <message name="IDS_TAB_AX_LABEL_SPLIT_TAB_TOP_LEFT_VIEW_FORMAT" is_accessibility_with_no_ui="true" desc="Accessibility label text for a tab, when it is the top left tab of a split view of more than two tabs. Example: 'Brave Search - Top left view'">
+          <ph name="WINDOW_TITLE">$1<ex>Brave Search</ex></ph> - Top left view
+        </message>
+        <message name="IDS_TAB_AX_LABEL_SPLIT_TAB_TOP_RIGHT_VIEW_FORMAT" is_accessibility_with_no_ui="true" desc="Accessibility label text for a tab, when it is the top right tab of a split view of more than two tabs. Example: 'Brave Search - Top right view'">
+          <ph name="WINDOW_TITLE">$1<ex>Brave Search</ex></ph> - Top right view
+        </message>
+        <message name="IDS_TAB_AX_LABEL_SPLIT_TAB_BOTTOM_LEFT_VIEW_FORMAT" is_accessibility_with_no_ui="true" desc="Accessibility label text for a tab, when it is the bottom left tab of a split view of more than two tabs. Example: 'Brave Search - Bottom left view'">
+          <ph name="WINDOW_TITLE">$1<ex>Brave Search</ex></ph> - Bottom left view
+        </message>
+        <message name="IDS_TAB_AX_LABEL_SPLIT_TAB_BOTTOM_RIGHT_VIEW_FORMAT" is_accessibility_with_no_ui="true" desc="Accessibility label text for a tab, when it is the bottom right tab of a split view of more than two tabs. Example: 'Brave Search - Bottom right view'">
+          <ph name="WINDOW_TITLE">$1<ex>Brave Search</ex></ph> - Bottom right view
+        </message>
       </if>
 
       <!-- Brave Ads -->
@@ -1090,6 +1102,9 @@ Or change later at <ph name="SETTINGS_EXTENIONS_LINK">$2<ex>brave://settings/ext
         <message name="IDS_TAB_CXMENU_CLOSE_DUPLICATE_TABS" desc="The label of the 'Close duplicate tabs' tab context menu item">
           Close duplicate tabs
         </message>
+        <message name="IDS_TAB_CXMENU_ADD_TAB_TO_ACTIVE_SPLIT" desc="The label of the tab context menu item for adding the tab to the split view of the active tab">
+          Add to split view
+        </message>
         <if expr="enable_containers">
           <message name="IDS_CXMENU_NO_CONTAINER" desc="The label of the 'No container' context menu item, indicating that the tab is not in any container" formatter_data="webui=Containers">
             No container
@@ -1135,6 +1150,9 @@ Or change later at <ph name="SETTINGS_EXTENIONS_LINK">$2<ex>brave://settings/ext
         </message>
         <message name="IDS_TAB_CXMENU_CLOSE_DUPLICATE_TABS" desc="The label of the 'Close duplicate tabs' tab context menu item">
           Close Duplicate Tabs
+        </message>
+        <message name="IDS_TAB_CXMENU_ADD_TAB_TO_ACTIVE_SPLIT" desc="In Title Case: The label of the tab context menu item for adding the tab to the split view of the active tab">
+          Add to Split View
         </message>
         <if expr="enable_containers">
           <message name="IDS_CXMENU_NO_CONTAINER" desc="The label of the 'No container' context menu item, indicating that the tab is not in any container" formatter_data="webui=Containers">

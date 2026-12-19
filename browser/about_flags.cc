@@ -1093,8 +1093,17 @@ constexpr flags_ui::FeatureEntry::Choice kVerticalTabMigrationChoices[] = {
       kOsWin | kOsMac | kOsLinux,                                           \
       FEATURE_VALUE_TYPE(split_view::features::kSplitViewLink),             \
   })
+#define BRAVE_SPLIT_VIEW_GRID_FEATURE_ENTRY                              \
+  EXPAND_FEATURE_ENTRIES({                                               \
+      "brave-split-view-grid",                                           \
+      "Brave Split View Grid",                                           \
+      "Lets a split view hold up to four tabs, laid out as a 2x2 grid.", \
+      kOsWin | kOsMac | kOsLinux,                                        \
+      FEATURE_VALUE_TYPE(split_view::features::kSplitViewGrid),          \
+  })
 #else
 #define BRAVE_SPLIT_VIEW_LINK_FEATURE_ENTRY
+#define BRAVE_SPLIT_VIEW_GRID_FEATURE_ENTRY
 #endif
 
 // Keep the last item empty.
@@ -1720,6 +1729,7 @@ constexpr flags_ui::FeatureEntry::Choice kVerticalTabMigrationChoices[] = {
   BRAVE_SCREENSHOT_FEATURE_ENTRY                                               \
   BRAVE_SIDEBAR_WEB_PANEL_FEATURE_ENTRY                                        \
   BRAVE_SPLIT_VIEW_LINK_FEATURE_ENTRY                                          \
+  BRAVE_SPLIT_VIEW_GRID_FEATURE_ENTRY                                          \
   LAST_BRAVE_FEATURE_ENTRIES_ITEM  // Keep it as the last item.
 namespace flags_ui {
 namespace {

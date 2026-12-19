@@ -1,0 +1,23 @@
+# Copyright (c) 2026 The Brave Authors. All rights reserved.
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this file,
+# You can obtain one at https://mozilla.org/MPL/2.0/.
+
+substitutions:
+  - description: |
+      Add the grid ratio of Brave's splits of more than two tabs.
+
+      It divides the first two tabs from the others, along the axis crossing
+      the one `split_ratio` divides.
+    add_to_public:
+      class_name: SplitTabVisualData
+      code: |
+        void set_grid_ratio(double grid_ratio) { grid_ratio_ = grid_ratio; }
+        double grid_ratio() const { return grid_ratio_; }
+  - description: Store the grid ratio.
+    regex:
+      re_pattern: '(  double split_ratio_ = 0\.5;\n)'
+      replace: |
+        \1  // Ratio of the first two tabs' size to the available size, in a
+          // split of more than two tabs.
+          double grid_ratio_ = 0.5;

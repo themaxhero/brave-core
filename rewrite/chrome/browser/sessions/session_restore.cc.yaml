@@ -11,3 +11,9 @@ substitutions:
       replace: |-
         \1BraveModifyStartupTabNavigationParams(startup_tab, browser, params);
         \1\2
+  - description: Restore Brave's splits of more than two tabs.
+    regex:
+      re_pattern: 'if \(tab_contents_list\.size\(\) == 2\) \{'
+      replace: |-
+        if (BraveCanRestoreSplit(browser->GetTabStripModel(),
+                                     tab_contents_list.size())) {

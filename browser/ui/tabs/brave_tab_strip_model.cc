@@ -9,10 +9,14 @@
 #include <cstdint>
 #include <iterator>
 #include <memory>
+#include <utility>
 #include <vector>
 
 #include "base/containers/span.h"
+#include "base/functional/bind.h"
+#include "base/task/sequenced_task_runner.h"
 #include "brave/browser/ui/brave_browser_window.h"
+#include "brave/browser/ui/split_view/split_view_features.h"
 #include "brave/browser/ui/tabs/brave_tab_prefs.h"
 #include "brave/browser/ui/tabs/brave_tree_tab_strip_collection_delegate.h"
 #include "brave/browser/ui/tabs/tree_tab_model.h"
@@ -26,6 +30,7 @@
 #include "chrome/browser/ui/tabs/tab_strip_model_delegate.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
 #include "components/prefs/pref_service.h"
+#include "components/tabs/public/split_tab_data.h"
 #include "components/tabs/public/tab_strip_collection.h"
 #include "components/tabs/public/unpinned_tab_collection.h"
 #include "content/public/browser/web_contents.h"
@@ -215,6 +220,7 @@ void BraveTabStripModel::OnTreeTabRelatedPrefChanged() {
 void BraveTabStripModel::BuildTreeTabs() {
   CHECK(base::FeatureList::IsEnabled(tabs::kBraveTreeTab));
   CHECK(!tree_tab_model_);
+  RemoveSplitsWithMoreThanTwoTabs();
   tree_tab_model_ = std::make_unique<TreeTabModel>();
 
   tree_tab_node_created_subscription_ =
@@ -338,4 +344,110 @@ BraveTabStripModel::DetachTabsAndCollectionsForInsertion(
     updated_indices.push_back(GetIndexOfTab(tab));
   }
   return TabStripModel::DetachTabsAndCollectionsForInsertion(updated_indices);
+}
+
+bool BraveTabStripModel::SupportsSplitViewGrid() const {
+  return base::FeatureList::IsEnabled(split_view::features::kSplitViewGrid) &&
+         !tree_tab_model_;
+}
+
+void BraveTabStripModel::UpdateSplitGridRatio(split_tabs::SplitTabId split_id,
+                                              double grid_ratio,
+                                              bool is_intermediate) {
+  ReentrancyCheck reentrancy_check(&reentrancy_guard_);
+  split_tabs::SplitTabData* split_data = GetSplitData(split_id);
+  if (split_data->visual_data()->grid_ratio() == grid_ratio) {
+    return;
+  }
+
+  split_tabs::SplitTabVisualData old_visual_data = *split_data->visual_data();
+  split_data->visual_data()->set_grid_ratio(grid_ratio);
+
+  NotifySplitTabVisualsChanged(
+      split_id, old_visual_data, *split_data->visual_data(),
+      SplitTabChange::SplitVisualChangeReason::kRatioUpdated, is_intermediate);
+}
+
+void BraveTabStripModel::RemoveSplitImpl(
+    split_tabs::SplitTabId split_id,
+    SplitTabChange::SplitTabRemoveReason reason) {
+  std::vector<tabs::TabHandle> tabs_in_split;
+  std::optional<split_tabs::SplitTabVisualData> visual_data;
+  if (reason == SplitTabChange::SplitTabRemoveReason::kSplitTabRemoved) {
+    split_tabs::SplitTabData* split_data = GetSplitData(split_id);
+    const std::vector<tabs::TabInterface*> tabs = split_data->ListTabs();
+    if (tabs.size() > 2u) {
+      for (tabs::TabInterface* tab : tabs) {
+        tabs_in_split.push_back(tab->GetHandle());
+      }
+      visual_data = *split_data->visual_data();
+    }
+  }
+
+  TabStripModel::RemoveSplitImpl(split_id, reason);
+
+  if (visual_data) {
+    // The model is in the middle of an operation (e.g. removing a tab), so
+    // regroup the remaining tabs once it's done.
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(&BraveTabStripModel::MaybeRegroupSplitTabs,
+                                  weak_factory_.GetWeakPtr(),
+                                  std::move(tabs_in_split), *visual_data));
+  }
+}
+
+void BraveTabStripModel::MaybeRegroupSplitTabs(
+    std::vector<tabs::TabHandle> tabs_in_split,
+    split_tabs::SplitTabVisualData visual_data) {
+  std::vector<int> indices;
+  for (const tabs::TabHandle& handle : tabs_in_split) {
+    tabs::TabInterface* tab = handle.Get();
+    if (!tab) {
+      continue;
+    }
+    const int index = GetIndexOfTab(tab);
+    if (index != kNoTab && !tab->IsSplit()) {
+      indices.push_back(index);
+    }
+  }
+  std::ranges::sort(indices);
+
+  // Find the longest run of adjacent tabs that still share their pinned state
+  // and group. The tab that left the split isn't part of it.
+  size_t run_start = 0;
+  size_t run_size = 0;
+  for (size_t start = 0; start < indices.size();) {
+    tabs::TabInterface* first_tab = GetTabAtIndex(indices[start]);
+    size_t end = start + 1;
+    while (end < indices.size() && indices[end] == indices[end - 1] + 1 &&
+           GetTabAtIndex(indices[end])->IsPinned() == first_tab->IsPinned() &&
+           GetTabAtIndex(indices[end])->GetGroup() == first_tab->GetGroup()) {
+      ++end;
+    }
+    if (end - start > run_size) {
+      run_start = start;
+      run_size = end - start;
+    }
+    start = end;
+  }
+
+  // When all the tabs are still together, the split was separated on purpose
+  // (e.g. by the user or a move within it), so keep them apart.
+  if (run_size < 2u || run_size == tabs_in_split.size() ||
+      (run_size > 2u && !SupportsSplitViewGrid())) {
+    return;
+  }
+
+  RestoreSplit(split_tabs::SplitTabId::GenerateNew(),
+               std::vector<int>(indices.begin() + run_start,
+                                indices.begin() + run_start + run_size),
+               visual_data);
+}
+
+void BraveTabStripModel::RemoveSplitsWithMoreThanTwoTabs() {
+  for (const split_tabs::SplitTabId& split_id : ListSplits()) {
+    if (GetSplitData(split_id)->ListTabs().size() > 2u) {
+      RemoveSplit(split_id);
+    }
+  }
 }

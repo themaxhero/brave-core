@@ -1,0 +1,16 @@
+# Copyright (c) 2026 The Brave Authors. All rights reserved.
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this file,
+# You can obtain one at https://mozilla.org/MPL/2.0/.
+
+substitutions:
+  - description: |
+      Skip Brave's splits of more than two tabs when restoring a window.
+
+      Their tabs are restored without the split.
+    regex:
+      re_pattern: '(  for \(const auto& \[split_id, tabs\] : split_tabs_map\) \{\n)    CHECK\(tabs\.size\(\) == 2\);\n'
+      replace: |
+        \1    if (tabs.size() != 2) {
+              continue;
+            }
