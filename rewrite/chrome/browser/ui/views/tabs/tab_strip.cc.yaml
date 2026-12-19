@@ -34,3 +34,14 @@ substitutions:
     regex:
       pattern: 'std::make_unique<TabDragController>()'
       replace: 'std::make_unique<BraveTabDragController>()'
+
+  - description: 'Support splits of more than two tabs in GetTabsInSplit()'
+    regex:
+      re_pattern:
+        '(std::vector<Tab\*> TabStrip::GetTabsInSplit\(const Tab\* tab\) {\n  if
+        \(!tab->split\(\).has_value\(\)\) {\n    return {};\n  }\n)\n[\s\S]*?\n  return
+        {};\n}\n'
+      replace: |
+        \1
+          return BraveGetTabsInSplit(*tab);
+        }

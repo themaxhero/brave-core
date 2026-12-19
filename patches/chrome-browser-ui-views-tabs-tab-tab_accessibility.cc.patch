@@ -1,0 +1,16 @@
+diff --git a/chrome/browser/ui/views/tabs/tab/tab_accessibility.cc b/chrome/browser/ui/views/tabs/tab/tab_accessibility.cc
+index bb32b28f1f8f32fc690c44dfe5132bbb13eff130..4b79c92033b1f481b6fe192fe18d62cb378e5352 100644
+--- a/chrome/browser/ui/views/tabs/tab/tab_accessibility.cc
++++ b/chrome/browser/ui/views/tabs/tab/tab_accessibility.cc
+@@ -116,8 +116,9 @@ std::u16string GetAccessibleTabLabel(const TabInterface* tab, bool is_for_tab) {
+         tabs_in_split.begin(),
+         std::find(tabs_in_split.begin(), tabs_in_split.end(), tab));
+     title = l10n_util::GetStringFUTF16(
+-        GetAccessibleTabLabelFormatStringForSplit(
+-            split_data->visual_data()->split_layout(), tab_index_in_split),
++        BraveGetAccessibleTabLabelFormatStringForSplit(
++            split_data->visual_data()->split_layout(), tabs_in_split.size(),
++            tab_index_in_split),
+         title);
+   }
+ 

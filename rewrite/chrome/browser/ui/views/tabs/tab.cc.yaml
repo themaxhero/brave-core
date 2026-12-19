@@ -50,3 +50,8 @@ substitutions:
     regex:
       pattern: 'GetLayoutConstant(LayoutConstant::kTabHeight)'
       replace: 'GetTabHeight()'
+
+  - description: 'Allow closing a tab in a split of more than two tabs'
+    regex:
+      pattern: 'CHECK(tabs_in_split.size() == 2);'
+      replace: 'CHECK(tabs_in_split.size() >= 2);'

@@ -112,6 +112,10 @@ class BraveVerticalTabStyle : public HorizontalTabStyleViews {
   // true when |tab| is shown at the beginning of split view.
   bool IsStartSplitTab(const Tab* tab) const;
 
+  // true when |tab| is shown at the end of split view. Tabs in the middle of a
+  // split of more than two tabs are neither at the start nor at the end.
+  bool IsEndSplitTab(const Tab* tab) const;
+
   // Return tab background color for certain tab states.
   std::optional<SkColor> GetTargetTabBackgroundColor(
       TabStyle::TabSelectionState selection_state,
@@ -254,9 +258,12 @@ SkPath BraveVerticalTabStyle::GetPath(TabStyle::PathType path_type,
   if (!is_pinned && IsSplitTab(tab()) &&
       path_type != TabStyle::PathType::kHitTest) {
     if (ShouldShowVerticalTabs()) {
-      IsStartSplitTab(tab())
-          ? tab_top += scale* kPaddingForVerticalTabInTile
-          : tab_bottom -= scale * kPaddingForVerticalTabInTile;
+      if (IsStartSplitTab(tab())) {
+        tab_top += scale * kPaddingForVerticalTabInTile;
+      }
+      if (IsEndSplitTab(tab())) {
+        tab_bottom -= scale * kPaddingForVerticalTabInTile;
+      }
       tab_left += scale * kPaddingForVerticalTabInTile;
       tab_right -= scale * kPaddingForVerticalTabInTile;
     } else {
@@ -266,9 +273,12 @@ SkPath BraveVerticalTabStyle::GetPath(TabStyle::PathType path_type,
       tab_top += scale * kAdditionalVerticalPadding;
       tab_bottom -= scale * kAdditionalVerticalPadding;
 
-      IsStartSplitTab(tab())
-          ? tab_left += scale* kPaddingForHorizontalTabInTile
-          : tab_right -= scale * kPaddingForHorizontalTabInTile;
+      if (IsStartSplitTab(tab())) {
+        tab_left += scale * kPaddingForHorizontalTabInTile;
+      }
+      if (IsEndSplitTab(tab())) {
+        tab_right -= scale * kPaddingForHorizontalTabInTile;
+      }
     }
   }
 
@@ -321,10 +331,10 @@ gfx::Insets BraveVerticalTabStyle::GetContentsInsets() const {
   add_extra_left_padding(insets);
 
   if (!is_pinned && is_vertical_tabs && IsSplitTab(tab())) {
-    const bool is_first_tab = IsStartSplitTab(tab());
-    return insets + gfx::Insets::TLBR(
-                        is_first_tab ? kPaddingForVerticalTabInTile : 0, 0,
-                        is_first_tab ? 0 : kPaddingForVerticalTabInTile, 0);
+    return insets +
+           gfx::Insets::TLBR(
+               IsStartSplitTab(tab()) ? kPaddingForVerticalTabInTile : 0, 0,
+               IsEndSplitTab(tab()) ? kPaddingForVerticalTabInTile : 0, 0);
   }
 
   if (HorizontalTabsUpdateEnabled()) {
@@ -607,6 +617,22 @@ bool BraveVerticalTabStyle::IsStartSplitTab(const Tab* tab) const {
   return std::ranges::none_of(tab->controller()->GetTabsInSplit(tab),
                               [&tab_to_left](const Tab* split_tab) {
                                 return split_tab == tab_to_left;
+                              });
+}
+
+bool BraveVerticalTabStyle::IsEndSplitTab(const Tab* tab) const {
+  if (!tab) {
+    return false;
+  }
+
+  if (!tab->split().has_value()) {
+    return false;
+  }
+
+  const Tab* tab_to_right = tab->controller()->GetAdjacentTab(tab, 1);
+  return std::ranges::none_of(tab->controller()->GetTabsInSplit(tab),
+                              [&tab_to_right](const Tab* split_tab) {
+                                return split_tab == tab_to_right;
                               });
 }
 

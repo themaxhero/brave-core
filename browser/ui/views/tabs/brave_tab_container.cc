@@ -10,6 +10,7 @@
 #include <memory>
 #include <optional>
 #include <utility>
+#include <vector>
 
 #include "base/check.h"
 #include "base/check_is_test.h"
@@ -507,41 +508,50 @@ void BraveTabContainer::PaintBoundingBoxForSplitTabs(gfx::Canvas& canvas) {
 
   for (const auto& id : split_tab_ids) {
     auto tabs = tab_strip_model->GetSplitData(id)->ListTabs();
-    CHECK(tabs.size() == 2);
-    PaintBoundingBoxForSplitTab(canvas,
-                                {tab_strip_model->GetIndexOfTab(tabs[0]),
-                                 tab_strip_model->GetIndexOfTab(tabs[1])});
+    CHECK_GE(tabs.size(), 2u);
+    std::vector<int> indices;
+    indices.reserve(tabs.size());
+    for (auto* split_tab : tabs) {
+      indices.push_back(tab_strip_model->GetIndexOfTab(split_tab));
+    }
+    std::ranges::sort(indices);
+    PaintBoundingBoxForSplitTab(canvas, indices);
   }
 }
 
 void BraveTabContainer::PaintBoundingBoxForSplitTab(
     gfx::Canvas& canvas,
     const std::vector<int>& indices) {
-  CHECK(indices.size() == 2);
+  CHECK_GE(indices.size(), 2u);
 
-  gfx::Rect bounding_rects;
-  auto* tab1 = GetTabAtModelIndex(indices[0]);
-  auto* tab2 = GetTabAtModelIndex(indices[1]);
+  std::vector<Tab*> tabs_in_split;
+  tabs_in_split.reserve(indices.size());
+  for (int index : indices) {
+    tabs_in_split.push_back(GetTabAtModelIndex(index));
+  }
+  Tab* first_tab = tabs_in_split.front();
 
   const bool is_vertical_tab = ShouldShowVerticalTabs();
 
   gfx::ScopedCanvas scoped_canvas(&canvas);
-  if (is_vertical_tab && !tab1->data().pinned) {
-    // We assume paired split tabs are both unpinned or both pinned.
-    CHECK(!tab2->data().pinned);
+  if (is_vertical_tab && !first_tab->data().pinned) {
+    // We assume split tabs are all unpinned or all pinned.
+    CHECK(std::ranges::none_of(
+        tabs_in_split, [](const Tab* tab) { return tab->data().pinned; }));
     // clip canvas to avoid painting split tab bounding box in pinned tabs area
     const auto pinned_tabs_area_bottom = GetPinnedTabsAreaBottom();
     canvas.ClipRect(gfx::Rect(0, pinned_tabs_area_bottom, size().width(),
                               size().height() - pinned_tabs_area_bottom));
   }
 
-  for (auto tab : {tab1, tab2}) {
+  gfx::Rect bounding_rects;
+  for (auto* tab : tabs_in_split) {
     bounding_rects.Union(tab->bounds());
   }
 
   if (!is_vertical_tab) {
     // In order to make margin between the bounding box and tab strip.
-    int vertical_margin = tab1->data().pinned ? 4 : 2;
+    int vertical_margin = first_tab->data().pinned ? 4 : 2;
     bounding_rects.Inset(
         gfx::Insets::VH(vertical_margin, tabs::kHorizontalTabInset));
   }
@@ -559,25 +569,31 @@ void BraveTabContainer::PaintBoundingBoxForSplitTab(
 
   canvas.DrawRoundRect(bounding_rects, corner_radius, flags);
 
-  auto* tab_strip_model =
-      tab_slot_controller_->GetBrowserWindowInterface()->GetTabStripModel();
-  const auto active_tab_index = tab_strip_model->active_index();
-  if (!is_vertical_tab && active_tab_index != indices[0] &&
-      active_tab_index != indices[1] && !tab1->IsMouseHovered() &&
-      !tab2->IsMouseHovered()) {
-    constexpr int kSplitViewSeparatorHeight = 24;
-    auto separator_top = bounding_rects.top_center();
-    if (bounding_rects.height() <= kSplitViewSeparatorHeight) {
-      // Bounding rect can be too small during shutdown.
-      return;
-    }
+  constexpr int kSplitViewSeparatorHeight = 24;
+  // Bounding rect can be too small during shutdown.
+  if (!is_vertical_tab && bounding_rects.height() > kSplitViewSeparatorHeight) {
+    auto* tab_strip_model =
+        tab_slot_controller_->GetBrowserWindowInterface()->GetTabStripModel();
+    const auto active_tab_index = tab_strip_model->active_index();
     // Calculate gap between tab bounds top and separator top.
     const int gap = (bounding_rects.height() - kSplitViewSeparatorHeight) / 2;
-    separator_top.Offset(0, gap);
-    auto separator_bottom = separator_top;
-    separator_bottom.Offset(0, kSplitViewSeparatorHeight);
-    canvas.DrawLine(separator_top, separator_bottom,
-                    cp->GetColor(kColorBraveSplitViewTileDivider));
+    // Draw a separator between adjacent tabs, unless one of them stands out.
+    for (size_t i = 0; i + 1 < tabs_in_split.size(); ++i) {
+      Tab* start_tab = tabs_in_split[i];
+      Tab* end_tab = tabs_in_split[i + 1];
+      if (active_tab_index == indices[i] ||
+          active_tab_index == indices[i + 1] || start_tab->IsMouseHovered() ||
+          end_tab->IsMouseHovered()) {
+        continue;
+      }
+      const int separator_x =
+          (start_tab->bounds().right() + end_tab->bounds().x()) / 2;
+      const gfx::Point separator_top(separator_x, bounding_rects.y() + gap);
+      const gfx::Point separator_bottom(
+          separator_x, separator_top.y() + kSplitViewSeparatorHeight);
+      canvas.DrawLine(separator_top, separator_bottom,
+                      cp->GetColor(kColorBraveSplitViewTileDivider));
+    }
   }
 
   bounding_rects.Outset(1);

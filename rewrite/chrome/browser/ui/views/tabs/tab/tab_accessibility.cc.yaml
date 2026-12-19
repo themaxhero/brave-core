@@ -1,0 +1,15 @@
+# Copyright (c) 2026 The Brave Authors. All rights reserved.
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this file,
+# You can obtain one at https://mozilla.org/MPL/2.0/.
+
+substitutions:
+  - description: 'Label the tabs of a split view grid by their cell'
+    regex:
+      re_pattern:
+        'GetAccessibleTabLabelFormatStringForSplit\(\n(\s*)split_data->visual_data\(\)->split_layout\(\),
+        tab_index_in_split\)'
+      replace: |-
+        BraveGetAccessibleTabLabelFormatStringForSplit(
+        \1split_data->visual_data()->split_layout(), tabs_in_split.size(),
+        \1tab_index_in_split)

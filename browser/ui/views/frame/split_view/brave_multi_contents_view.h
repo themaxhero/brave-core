@@ -133,6 +133,10 @@ class BraveMultiContentsView
 
   void UpdateGridRatio(double grid_ratio, bool done_resizing);
 
+  views::View* grid_resize_area_for_testing() const {
+    return grid_resize_area_;
+  }
+
   std::vector<ContentsContainerView*> contents_container_views_for_testing()
       const {
     return std::vector<ContentsContainerView*>(

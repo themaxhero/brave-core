@@ -16,6 +16,7 @@
 #include "brave/browser/ui/browser_commands.h"
 #include "brave/browser/ui/focus_mode/focus_mode_controller.h"
 #include "brave/browser/ui/focus_mode/focus_mode_features.h"
+#include "brave/browser/ui/split_view/split_view_features.h"
 #include "brave/browser/ui/tabs/public/vertical_tab_controller.h"
 #include "brave/browser/ui/views/tabs/vertical_tab_utils.h"
 #include "brave/components/ai_chat/core/common/buildflags/buildflags.h"
@@ -47,6 +48,8 @@
 #include "components/prefs/pref_service.h"
 #include "components/saved_tab_groups/public/tab_group_sync_service.h"
 #include "components/sync/base/command_line_switches.h"
+#include "components/tabs/public/split_tab_data.h"
+#include "components/tabs/public/tab_interface.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/test_utils.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
@@ -902,10 +905,11 @@ IN_PROC_BROWSER_TEST_F(BraveBrowserCommandControllerWithSideBySideTest,
   EXPECT_FALSE(chrome::IsCommandEnabled(browser(), IDC_BREAK_TILE));
   EXPECT_FALSE(chrome::IsCommandEnabled(browser(), IDC_SWAP_SPLIT_VIEW));
 
-  // |IDC_TILE_TABS| is disabled if selected tabs count is not 2.
+  // With the split view grid, |IDC_TILE_TABS| is also enabled for three
+  // selected tabs.
   tab_strip_model()->SelectTabAt(2);
   EXPECT_TRUE(chrome::IsCommandEnabled(browser(), IDC_NEW_SPLIT_VIEW));
-  EXPECT_FALSE(chrome::IsCommandEnabled(browser(), IDC_TILE_TABS));
+  EXPECT_TRUE(chrome::IsCommandEnabled(browser(), IDC_TILE_TABS));
   EXPECT_FALSE(chrome::IsCommandEnabled(browser(), IDC_BREAK_TILE));
   EXPECT_FALSE(chrome::IsCommandEnabled(browser(), IDC_SWAP_SPLIT_VIEW));
   tab_strip_model()->DeselectTabAt(2);
@@ -929,6 +933,80 @@ IN_PROC_BROWSER_TEST_F(BraveBrowserCommandControllerWithSideBySideTest,
   EXPECT_FALSE(chrome::IsCommandEnabled(browser(), IDC_TILE_TABS));
   EXPECT_TRUE(chrome::IsCommandEnabled(browser(), IDC_BREAK_TILE));
   EXPECT_TRUE(chrome::IsCommandEnabled(browser(), IDC_SWAP_SPLIT_VIEW));
+}
+
+IN_PROC_BROWSER_TEST_F(BraveBrowserCommandControllerWithSideBySideTest,
+                       SplitViewGridCommandsTest) {
+  for (int i = 0; i < 4; ++i) {
+    chrome::AddTabAt(browser(), GURL(), -1, /*foreground*/ true);
+  }
+  ASSERT_EQ(5, tab_strip_model()->count());
+
+  // Tile three selected tabs.
+  tab_strip_model()->ActivateTabAt(0);
+  tab_strip_model()->SelectTabAt(1);
+  tab_strip_model()->SelectTabAt(2);
+  EXPECT_TRUE(chrome::IsCommandEnabled(browser(), IDC_TILE_TABS));
+  command_updater()->ExecuteCommand(IDC_TILE_TABS);
+
+  tabs::TabInterface* active_tab = tab_strip_model()->GetActiveTab();
+  ASSERT_TRUE(active_tab->IsSplit());
+  EXPECT_EQ(3u, tab_strip_model()
+                    ->GetSplitData(*active_tab->GetSplit())
+                    ->ListTabs()
+                    .size());
+  EXPECT_FALSE(chrome::IsCommandEnabled(browser(), IDC_NEW_SPLIT_VIEW));
+  EXPECT_FALSE(chrome::IsCommandEnabled(browser(), IDC_TILE_TABS));
+  EXPECT_TRUE(chrome::IsCommandEnabled(browser(), IDC_BREAK_TILE));
+  // Swapping is only for two tabs.
+  EXPECT_FALSE(chrome::IsCommandEnabled(browser(), IDC_SWAP_SPLIT_VIEW));
+
+  // The fourth tab can join the split, and makes it full.
+  EXPECT_TRUE(brave::CanAddTabToActiveSplit(browser(), 3));
+  brave::AddTabToActiveSplit(browser(), 3);
+  active_tab = tab_strip_model()->GetActiveTab();
+  ASSERT_TRUE(active_tab->IsSplit());
+  EXPECT_EQ(4u, tab_strip_model()
+                    ->GetSplitData(*active_tab->GetSplit())
+                    ->ListTabs()
+                    .size());
+  EXPECT_FALSE(brave::CanAddTabToActiveSplit(browser(), 4));
+
+  command_updater()->ExecuteCommand(IDC_BREAK_TILE);
+  for (int i = 0; i < tab_strip_model()->count(); ++i) {
+    EXPECT_FALSE(tab_strip_model()->GetTabAtIndex(i)->IsSplit());
+  }
+}
+
+class BraveBrowserCommandControllerWithoutSplitViewGridTest
+    : public BraveBrowserCommandControllerWithSideBySideTest {
+ public:
+  BraveBrowserCommandControllerWithoutSplitViewGridTest() {
+    grid_feature_list_.InitAndDisableFeature(
+        split_view::features::kSplitViewGrid);
+  }
+
+ private:
+  base::test::ScopedFeatureList grid_feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(BraveBrowserCommandControllerWithoutSplitViewGridTest,
+                       SplitViewCommandsTest) {
+  chrome::AddTabAt(browser(), GURL(), -1, /*foreground*/ true);
+  chrome::AddTabAt(browser(), GURL(), -1, /*foreground*/ true);
+  ASSERT_EQ(3, tab_strip_model()->count());
+
+  // |IDC_TILE_TABS| is disabled if selected tabs count is not 2.
+  tab_strip_model()->ActivateTabAt(0);
+  tab_strip_model()->SelectTabAt(1);
+  EXPECT_TRUE(chrome::IsCommandEnabled(browser(), IDC_TILE_TABS));
+  tab_strip_model()->SelectTabAt(2);
+  EXPECT_FALSE(chrome::IsCommandEnabled(browser(), IDC_TILE_TABS));
+  tab_strip_model()->DeselectTabAt(2);
+
+  command_updater()->ExecuteCommand(IDC_TILE_TABS);
+  EXPECT_TRUE(chrome::IsCommandEnabled(browser(), IDC_SWAP_SPLIT_VIEW));
+  EXPECT_FALSE(brave::CanAddTabToActiveSplit(browser(), 2));
 }
 
 class BraveBrowserCommandControllerFocusModeTest

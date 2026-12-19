@@ -6,6 +6,7 @@
 #include "chrome/browser/ui/views/tabs/tab_strip.h"
 
 #include <cmath>
+#include <vector>
 
 #include "brave/browser/ui/tabs/public/vertical_tab_controller.h"
 #include "brave/browser/ui/views/tabs/brave_tab.h"
@@ -18,10 +19,42 @@
 #include "chrome/browser/ui/views/tabs/dragging/tab_drag_controller.h"
 #include "chrome/browser/ui/views/tabs/tab_container.h"
 #include "chrome/browser/ui/views/tabs/tab_container_impl.h"
+#include "chrome/browser/ui/views/tabs/tab_slot_controller.h"
 
 #if BUILDFLAG(IS_WIN)
 #include "ui/gfx/win/hwnd_util.h"
 #endif
+
+namespace {
+
+// Returns the adjacent tabs that share `tab`'s split, in model order. Upstream
+// only supports splits of two tabs.
+std::vector<Tab*> BraveGetTabsInSplit(const Tab& tab) {
+  TabSlotController* controller = tab.controller();
+  Tab* current_tab = controller->GetAdjacentTab(&tab, 0);
+  if (!current_tab) {
+    return {};
+  }
+
+  std::vector<Tab*> tabs_in_split = {current_tab};
+  for (Tab* start_tab = controller->GetAdjacentTab(current_tab, -1);
+       start_tab && start_tab->split() == tab.split();
+       start_tab = controller->GetAdjacentTab(start_tab, -1)) {
+    tabs_in_split.insert(tabs_in_split.begin(), start_tab);
+  }
+  for (Tab* end_tab = controller->GetAdjacentTab(current_tab, 1);
+       end_tab && end_tab->split() == tab.split();
+       end_tab = controller->GetAdjacentTab(end_tab, 1)) {
+    tabs_in_split.push_back(end_tab);
+  }
+
+  if (tabs_in_split.size() < 2) {
+    return {};
+  }
+  return tabs_in_split;
+}
+
+}  // namespace
 
 // Overrides TabContainer::TabInsertionParams construction in
 // TabStrip::AddTabsAt

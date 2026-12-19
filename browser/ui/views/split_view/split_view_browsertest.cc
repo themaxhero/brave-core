@@ -4,6 +4,7 @@
  * You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 #include <cstdlib>
+#include <set>
 #include <utility>
 
 #include "base/functional/callback_helpers.h"
@@ -1078,6 +1079,79 @@ IN_PROC_BROWSER_TEST_F(SplitViewBrowserTest, SplitViewCloseTabTest) {
   chrome::CloseTab(browser());
   EXPECT_EQ(0, tab_strip_model->active_index());
   EXPECT_EQ(1, tab_strip_model->count());
+}
+
+IN_PROC_BROWSER_TEST_F(SplitViewBrowserTest, SplitViewGridTest) {
+  auto* tab_strip_model = browser()->tab_strip_model();
+  for (int i = 0; i < 3; ++i) {
+    chrome::AddTabAt(browser(), GURL(), -1, /*foreground*/ true);
+  }
+  ASSERT_EQ(4, tab_strip_model->count());
+
+  tab_strip_model->ActivateTabAt(0);
+  for (int i = 1; i < 4; ++i) {
+    tab_strip_model->SelectTabAt(i);
+  }
+  ASSERT_TRUE(brave::CanSplitTabsWithSideBySide(browser()));
+  brave::SplitTabsWithSideBySide(
+      browser(), split_tabs::SplitTabCreatedSource::kToolbarButton);
+  ASSERT_TRUE(IsActiveTabSplit(tab_strip_model));
+  RunScheduledLayouts();
+
+  auto* multi_contents_view = brave_multi_contents_view();
+  const auto containers =
+      multi_contents_view->contents_container_views_for_testing();
+  ASSERT_EQ(4u, containers.size());
+  EXPECT_TRUE(multi_contents_view->IsGridSplitView());
+  EXPECT_TRUE(split_view_separator()->GetVisible());
+  EXPECT_TRUE(
+      multi_contents_view->grid_resize_area_for_testing()->GetVisible());
+
+  // Each tab is shown in its own cell of a 2x2 grid.
+  std::set<content::WebContents*> shown_contents;
+  for (auto* container : containers) {
+    EXPECT_TRUE(container->GetVisible());
+    EXPECT_FALSE(container->bounds().IsEmpty());
+    shown_contents.insert(container->contents_view()->web_contents());
+  }
+  for (int i = 0; i < 4; ++i) {
+    EXPECT_TRUE(shown_contents.contains(GetWebContentsAt(i)));
+  }
+  EXPECT_EQ(containers[0]->y(), containers[1]->y());
+  EXPECT_LE(containers[0]->bounds().right(), containers[1]->x());
+  EXPECT_EQ(containers[0]->x(), containers[2]->x());
+  EXPECT_LE(containers[0]->bounds().bottom(), containers[2]->y());
+  EXPECT_EQ(containers[2]->y(), containers[3]->y());
+  EXPECT_LE(containers[2]->bounds().right(), containers[3]->x());
+
+  // Closing the active tab leaves a grid of three tabs, with the last one
+  // spanning the bottom row.
+  chrome::CloseTab(browser());
+  ASSERT_EQ(3, tab_strip_model->count());
+  ASSERT_TRUE(IsActiveTabSplit(tab_strip_model));
+  RunScheduledLayouts();
+  const auto three_containers =
+      multi_contents_view->contents_container_views_for_testing();
+  EXPECT_TRUE(multi_contents_view->IsGridSplitView());
+  EXPECT_TRUE(three_containers[2]->GetVisible());
+  EXPECT_FALSE(three_containers[3]->GetVisible());
+  EXPECT_GT(three_containers[2]->width(), three_containers[0]->width());
+  EXPECT_TRUE(
+      multi_contents_view->grid_resize_area_for_testing()->GetVisible());
+
+  // Breaking the split hides the grid.
+  brave::RemoveSplitWithSideBySide(browser());
+  ASSERT_FALSE(IsActiveTabSplit(tab_strip_model));
+  RunScheduledLayouts();
+  EXPECT_FALSE(multi_contents_view->IsGridSplitView());
+  EXPECT_FALSE(split_view_separator()->GetVisible());
+  EXPECT_FALSE(
+      multi_contents_view->grid_resize_area_for_testing()->GetVisible());
+  const auto closed_containers =
+      multi_contents_view->contents_container_views_for_testing();
+  for (size_t i = 1; i < closed_containers.size(); ++i) {
+    EXPECT_FALSE(closed_containers[i]->GetVisible());
+  }
 }
 
 // Test class for testing link handling in split view (both normal links and
