@@ -75,8 +75,10 @@
 #include "chrome/common/pref_names.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/grit/generated_resources.h"
+#include "components/split_tabs/split_tab_id.h"
 #include "components/split_tabs/split_tab_visual_data.h"
 #include "components/tab_groups/tab_group_visual_data.h"
+#include "components/tabs/public/split_tab_data.h"
 #include "components/tabs/public/tab_group.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/page_navigator.h"
@@ -166,6 +168,14 @@ std::vector<int> GetSelectedIndices(BrowserWindowInterface* browser) {
   CHECK(!indices.empty())
       << "Returning empty indices could case infinite recursion";
   return indices;
+}
+
+// Returns the number of tabs a split can hold in `browser`.
+size_t GetMaxTabsInSplit(BrowserWindowInterface* browser) {
+  return static_cast<BraveTabStripModel*>(browser->tab_strip_model())
+                 ->SupportsSplitViewGrid()
+             ? split_tabs::kMaxTabsInSplit
+             : 2u;
 }
 
 }  // namespace
@@ -1121,7 +1131,8 @@ bool CanSplitTabsWithSideBySide(BrowserWindowInterface* browser) {
   }
 
   auto selected_indices = GetSelectedIndices(browser);
-  if (selected_indices.size() != 2) {
+  if (selected_indices.size() < 2u ||
+      selected_indices.size() > GetMaxTabsInSplit(browser)) {
     return false;
   }
 
@@ -1147,18 +1158,22 @@ void SplitTabsWithSideBySide(BrowserWindowInterface* browser,
   CHECK(brave::CanSplitTabsWithSideBySide(browser));
 
   auto selected_indices = GetSelectedIndices(browser);
-  CHECK(selected_indices.size() == 2);
   auto* tab_strip_model = browser->tab_strip_model();
   const auto active_index = tab_strip_model->active_index();
   CHECK_NE(TabStripModel::kNoTab, active_index);
   // selected indices must have active tab index.
-  CHECK(active_index == selected_indices[0] ||
-        active_index == selected_indices[1]);
-  const int non_active_index_from_selected_indices =
-      active_index == selected_indices[0] ? selected_indices[1]
-                                          : selected_indices[0];
+  auto active_it = std::ranges::find(selected_indices, active_index);
+  CHECK(active_it != selected_indices.end());
+  if (selected_indices.size() == 2u) {
+    // AddToNewSplit() adds the active tab to a single index.
+    selected_indices.erase(active_it);
+  } else {
+    // AddToNewSplit() gathers the tabs around the first index, so keep the
+    // active tab in place.
+    std::iter_swap(selected_indices.begin(), active_it);
+  }
   tab_strip_model->AddToNewSplit(
-      {non_active_index_from_selected_indices},
+      selected_indices,
       split_tabs::SplitTabVisualData(split_tabs::SplitTabLayout::kSideBySide),
       source);
 }
@@ -1173,14 +1188,79 @@ void RemoveSplitWithSideBySide(BrowserWindowInterface* browser) {
   }
 }
 
-void SwapTabsInSplitWithSideBySide(BrowserWindowInterface* browser) {
+bool CanSwapTabsInSplitWithSideBySide(BrowserWindowInterface* browser) {
   auto* tab_strip_model = browser->tab_strip_model();
   auto active_index = tab_strip_model->active_index();
-  CHECK_NE(TabStripModel::kNoTab, active_index);
+  if (active_index == TabStripModel::kNoTab) {
+    return false;
+  }
 
   auto split_id = tab_strip_model->GetSplitForTab(active_index);
-  CHECK(split_id.has_value());
+  // Reversing the tabs of a bigger split would reorder its grid.
+  return split_id.has_value() &&
+         tab_strip_model->GetSplitData(*split_id)->ListTabs().size() == 2u;
+}
+
+void SwapTabsInSplitWithSideBySide(BrowserWindowInterface* browser) {
+  if (!CanSwapTabsInSplitWithSideBySide(browser)) {
+    return;
+  }
+
+  auto* tab_strip_model = browser->tab_strip_model();
+  auto split_id =
+      tab_strip_model->GetSplitForTab(tab_strip_model->active_index());
   tab_strip_model->ReverseTabsInSplit(*split_id);
+}
+
+bool CanAddTabToActiveSplit(BrowserWindowInterface* browser, int index) {
+  auto* tab_strip_model = browser->tab_strip_model();
+  if (!static_cast<BraveTabStripModel*>(tab_strip_model)
+           ->SupportsSplitViewGrid() ||
+      !tab_strip_model->ContainsIndex(index)) {
+    return false;
+  }
+
+  const tabs::TabInterface* active_tab = tab_strip_model->GetActiveTab();
+  const tabs::TabInterface* tab = tab_strip_model->GetTabAtIndex(index);
+  if (!active_tab || !active_tab->IsSplit() || tab->IsSplit()) {
+    return false;
+  }
+
+  // The split's tabs must stay in the same group and pinned state.
+  return tab->GetGroup() == active_tab->GetGroup() &&
+         tab->IsPinned() == active_tab->IsPinned() &&
+         tab_strip_model->GetSplitData(*active_tab->GetSplit())
+                 ->ListTabs()
+                 .size() < split_tabs::kMaxTabsInSplit;
+}
+
+void AddTabToActiveSplit(BrowserWindowInterface* browser, int index) {
+  if (!CanAddTabToActiveSplit(browser, index)) {
+    return;
+  }
+
+  auto* tab_strip_model = browser->tab_strip_model();
+  tabs::TabInterface* active_tab = tab_strip_model->GetActiveTab();
+  tabs::TabInterface* new_tab = tab_strip_model->GetTabAtIndex(index);
+  const split_tabs::SplitTabId split_id = *active_tab->GetSplit();
+  split_tabs::SplitTabData* split_data =
+      tab_strip_model->GetSplitData(split_id);
+  const split_tabs::SplitTabVisualData visual_data = *split_data->visual_data();
+  std::vector<tabs::TabInterface*> tabs_to_split = split_data->ListTabs();
+  tabs_to_split.push_back(new_tab);
+
+  // A split's tabs can't change, so split them again with the new tab. Gather
+  // them around the active tab, which goes first.
+  tab_strip_model->RemoveSplit(split_id);
+  std::vector<int> indices;
+  indices.push_back(tab_strip_model->GetIndexOfTab(active_tab));
+  for (tabs::TabInterface* tab : tabs_to_split) {
+    if (tab != active_tab) {
+      indices.push_back(tab_strip_model->GetIndexOfTab(tab));
+    }
+  }
+  tab_strip_model->AddToNewSplit(
+      indices, visual_data, split_tabs::SplitTabCreatedSource::kTabContextMenu);
 }
 
 void ForcePasteInBrowser(BrowserWindowInterface* browser) {

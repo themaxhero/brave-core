@@ -187,6 +187,7 @@ if (!is_android) {
     ]
 
     deps = [
+      ":tab_strip",
       "//base",
       "//brave/browser/ui/split_view",
       "//brave/components/resources:strings_grit",
@@ -194,7 +195,10 @@ if (!is_android) {
       "//chrome/browser/ui/tabs",
       "//chrome/browser/ui/tabs:tab_model",
       "//chrome/browser/ui/tabs:tab_strip",
+      "//components/split_tabs",
+      "//components/tabs:public",
       "//ui/base",
+      "//ui/menus",
     ]
   }
 

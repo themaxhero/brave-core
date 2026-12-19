@@ -1,0 +1,15 @@
+diff --git a/chrome/browser/ui/tabs/split_tab_swap_menu_model.cc b/chrome/browser/ui/tabs/split_tab_swap_menu_model.cc
+index 7b3307b7856fdc4e2b8c42cd541225fda943c519..da9e559f68fd4e100bd57652339f145c399bb628 100644
+--- a/chrome/browser/ui/tabs/split_tab_swap_menu_model.cc
++++ b/chrome/browser/ui/tabs/split_tab_swap_menu_model.cc
+@@ -102,7 +102,9 @@ void SplitTabSwapMenuModel::ExecuteCommand(int command_id, int event_flags) {
+   split_tabs::SplitTabData* const split_tab_data =
+       tab_strip_model_->GetSplitData(*split_id);
+   std::vector<tabs::TabInterface*> tabs_in_split = split_tab_data->ListTabs();
+-  CHECK_EQ(tabs_in_split.size(), 2U);
++  if (tabs_in_split.size() != 2U) {
++    return;
++  }
+ 
+   if (id == CommandId::kSwapStartTab) {
+     tab_strip_model_->UpdateTabInSplit(tabs_in_split[0], tab_index_,

@@ -1,5 +1,5 @@
 diff --git a/chrome/browser/ui/tabs/tab_strip_model.cc b/chrome/browser/ui/tabs/tab_strip_model.cc
-index e03b98f928807751c05a65cde350acbe638e84ca..af5c8507cf37a366982597667d0fa9fddb14d577 100644
+index e03b98f928807751c05a65cde350acbe638e84ca..23f535808f2455b4cd8297b07f8a0e1e002904ae 100644
 --- a/chrome/browser/ui/tabs/tab_strip_model.cc
 +++ b/chrome/browser/ui/tabs/tab_strip_model.cc
 @@ -205,7 +205,7 @@ std::unique_ptr<TabGroupModel> TabGroupModelFactory::Create() {
@@ -63,7 +63,7 @@ index e03b98f928807751c05a65cde350acbe638e84ca..af5c8507cf37a366982597667d0fa9fd
  
    // Ideally these are consecutive indices from the restore flow and the pivot
    // index does not matter. However, given there are numerous steps in restore
-@@ -2666,6 +2677,15 @@ bool TabStripModel::IsContextMenuCommandEnabled(
+@@ -2666,6 +2677,16 @@ bool TabStripModel::IsContextMenuCommandEnabled(
    }
  
    switch (command_id) {
@@ -75,11 +75,12 @@ index e03b98f928807751c05a65cde350acbe638e84ca..af5c8507cf37a366982597667d0fa9fd
 +    case CommandCloseDuplicateTabs:
 +    case CommandOpenInContainer:
 +    case CommandRenameTab:
++    case CommandAddToActiveSplit:
 +      NOTREACHED();
      case CommandNewTabToRight:
      case CommandCloseTab:
        return true;
-@@ -2794,6 +2814,15 @@ void TabStripModel::ExecuteContextMenuCommand(int context_index,
+@@ -2794,6 +2815,16 @@ void TabStripModel::ExecuteContextMenuCommand(int context_index,
      return;
    }
    switch (command_id) {
@@ -91,11 +92,12 @@ index e03b98f928807751c05a65cde350acbe638e84ca..af5c8507cf37a366982597667d0fa9fd
 +    case CommandCloseDuplicateTabs:
 +    case CommandOpenInContainer:
 +    case CommandRenameTab:
++    case CommandAddToActiveSplit:
 +      NOTREACHED();
      case CommandNewTabToRight: {
        base::UmaHistogramCounts1000(
            "Tab.ContextMenu.NewTabToRight.SelectedTabsCount",
-@@ -3340,6 +3369,7 @@ void TabStripModel::ExecuteAddToNewSplitCommand(
+@@ -3340,6 +3371,7 @@ void TabStripModel::ExecuteAddToNewSplitCommand(
    // new split tab and is inferred by the delegate.
    std::erase_if(indices,
                  [this](int tab_index) { return tab_index == active_index(); });
@@ -103,7 +105,7 @@ index e03b98f928807751c05a65cde350acbe638e84ca..af5c8507cf37a366982597667d0fa9fd
  
    // This callback results in creating a split. It is either sent to the
    // deletion dialog that owns it and is responsible for calling it or if no
-@@ -4438,7 +4468,7 @@ void TabStripModel::MoveTabRelative(TabRelativeDirection direction) {
+@@ -4438,7 +4470,7 @@ void TabStripModel::MoveTabRelative(TabRelativeDirection direction) {
  
  std::pair<std::optional<int>, std::optional<int>>
  TabStripModel::GetAdjacentTabsAfterSelectedMove(
@@ -112,7 +114,7 @@ index e03b98f928807751c05a65cde350acbe638e84ca..af5c8507cf37a366982597667d0fa9fd
      int destination_index) {
    const int pinned_tab_count = IndexOfFirstNonPinnedTab();
    const std::vector<int> pinned_selected_indices = GetSelectedPinnedTabs();
-@@ -4724,6 +4754,7 @@ void TabStripModel::UpdateTabInSplitImpl(tabs::TabInterface* split_tab,
+@@ -4724,6 +4756,7 @@ void TabStripModel::UpdateTabInSplitImpl(tabs::TabInterface* split_tab,
      split_indices.emplace_back(GetIndexOfTab(tab));
    }
  
@@ -120,7 +122,7 @@ index e03b98f928807751c05a65cde350acbe638e84ca..af5c8507cf37a366982597667d0fa9fd
    // Insert the active index into the sorted `indices`.
    auto position =
        lower_bound(split_indices.begin(), split_indices.end(), active_index());
-@@ -4921,8 +4952,10 @@ void TabStripModel::InsertTabAtIndexImpl(
+@@ -4921,8 +4954,10 @@ void TabStripModel::InsertTabAtIndexImpl(
    }
  
    tabs::TabInterface* old_active_tab = GetActiveTab();
@@ -132,7 +134,7 @@ index e03b98f928807751c05a65cde350acbe638e84ca..af5c8507cf37a366982597667d0fa9fd
    selection_model_.InvalidateListSelectionModel(base::PassKey<TabStripModel>());
  
    // Start computing selection change after updating the indices in
-@@ -6067,7 +6100,8 @@ void TabStripModel::MaybeRemoveSplitsForMove(
+@@ -6067,7 +6102,8 @@ void TabStripModel::MaybeRemoveSplitsForMove(
    // split.
    if (tab->IsSplit() &&
        tab->GetSplit() == GetTabAtIndex(final_index)->GetSplit() &&

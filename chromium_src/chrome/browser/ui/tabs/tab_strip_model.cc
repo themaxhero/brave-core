@@ -5,7 +5,6 @@
 
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 
-#include <algorithm>
 #include <memory>
 #include <optional>
 #include <utility>
@@ -24,13 +23,14 @@ namespace {
 
 // Upstream removes the active tab from the indices of a new split, as
 // AddToNewSplit() adds it back to a single index. A split of more than two tabs
-// passes all of its indices, so put the active tab back in.
+// passes all of its indices, so put the active tab back in first, where
+// AddToNewSplit() takes it as the pivot.
 std::vector<int> BraveGetIndicesForNewSplit(std::vector<int> indices,
                                             int active_index) {
   if (indices.size() < 2u) {
     return indices;
   }
-  indices.insert(std::ranges::lower_bound(indices, active_index), active_index);
+  indices.insert(indices.begin(), active_index);
   return indices;
 }
 

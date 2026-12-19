@@ -38,3 +38,9 @@ substitutions:
     regex:
       re_pattern: 'GetCommandIdInt(\([^;]+?\) \{)'
       replace: 'GetCommandIdInt_ChromiumImpl\1'
+  - description: |
+      Brave splits can hold up to four tabs. BraveSplitTabMenuModel hides and
+      skips the commands that need exactly two.
+    regex:
+      re_pattern: 'CHECK_EQ\(tabs_in_split\.size\(\), 2U\);'
+      replace: 'CHECK_GE(tabs_in_split.size(), 2U);'

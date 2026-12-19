@@ -575,6 +575,8 @@ source_set("ui") {
       "//components/pref_registry",
       "//components/prefs",
       "//components/regional_capabilities",
+      "//components/split_tabs",
+      "//components/tabs:public",
       "//components/user_prefs",
       "//content/public/browser",
       "//content/public/common",

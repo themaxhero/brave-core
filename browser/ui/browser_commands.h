@@ -154,10 +154,11 @@ void ToggleAllBookmarksButtonVisibility(BrowserWindowInterface* browser);
 // false if active tab is already split tab.
 bool CanOpenNewSplitTabsWithSideBySide(BrowserWindowInterface* browser);
 
-// true if two tabs are selected and both are not in split tabs.
+// true if two tabs, or up to four with the split view grid, are selected and
+// none of them is in split tabs.
 bool CanSplitTabsWithSideBySide(BrowserWindowInterface* browser);
 
-// Add to split with selected two tabs.
+// Add to split with the selected tabs.
 void SplitTabsWithSideBySide(BrowserWindowInterface* browser,
                              split_tabs::SplitTabCreatedSource source);
 
@@ -167,8 +168,18 @@ bool IsSplitTabs(BrowserWindowInterface* browser);
 // Remove split tabs of selected tabs.
 void RemoveSplitWithSideBySide(BrowserWindowInterface* browser);
 
+// true if the active tab is in split tabs of two tabs.
+bool CanSwapTabsInSplitWithSideBySide(BrowserWindowInterface* browser);
+
 // Swap tabs in active tab.
 void SwapTabsInSplitWithSideBySide(BrowserWindowInterface* browser);
+
+// true if the tab at `index` can join the split tabs of the active tab, which
+// needs the split view grid.
+bool CanAddTabToActiveSplit(BrowserWindowInterface* browser, int index);
+
+// Adds the tab at `index` to the split tabs of the active tab.
+void AddTabToActiveSplit(BrowserWindowInterface* browser, int index);
 
 // Force pastes into the active web contents in the browser, if focused.
 void ForcePasteInBrowser(BrowserWindowInterface* browser);

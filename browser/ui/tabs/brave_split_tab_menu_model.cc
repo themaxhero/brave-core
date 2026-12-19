@@ -8,6 +8,7 @@
 #include <memory>
 
 #include "brave/browser/ui/split_view/split_view_features.h"
+#include "brave/browser/ui/tabs/brave_tab_strip_model.h"
 #include "brave/components/vector_icons/vector_icons.h"
 #include "chrome/browser/ui/tabs/split_tab_util.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -16,6 +17,7 @@
 #include "components/tabs/public/split_tab_data.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/models/image_model.h"
+#include "ui/base/models/menu_model.h"
 
 namespace {
 
@@ -113,6 +115,70 @@ ui::ImageModel BraveSplitTabMenuModel::GetIconForCommandId(
   }
 
   return SplitTabMenuModel::GetIconForCommandId(command_id);
+}
+
+bool BraveSplitTabMenuModel::IsCommandIdVisible(int command_id) const {
+  if (IsCommandForTwoTabSplitOnly(command_id)) {
+    return GetTabCountInSplit() == 2u;
+  }
+  return SplitTabMenuModel::IsCommandIdVisible(command_id);
+}
+
+void BraveSplitTabMenuModel::ExecuteCommand(int command_id, int event_flags) {
+  if (IsCommandForTwoTabSplitOnly(command_id) && GetTabCountInSplit() != 2u) {
+    return;
+  }
+
+  const split_tabs::SplitTabId split_id = GetSplitTabId();
+  SplitTabMenuModel::ExecuteCommand(command_id, event_flags);
+
+  // The grid ratio is reset along with the split ratio when the orientation
+  // changes, as the rows and columns of the grid swap.
+  if (command_id == GetCommandIdInt(CommandId::kToggleOrientation) &&
+      tab_strip_model_->ContainsSplit(split_id)) {
+    static_cast<BraveTabStripModel*>(tab_strip_model_.get())
+        ->UpdateSplitGridRatio(split_id, 0.5, /*is_intermediate=*/false);
+  }
+}
+
+bool BraveSplitTabMenuModel::IsVisibleAt(size_t index) const {
+  if (GetTypeAt(index) != ui::MenuModel::TYPE_SEPARATOR) {
+    return SplitTabMenuModel::IsVisibleAt(index);
+  }
+
+  // Hide separators that would end up leading, trailing or adjacent to another
+  // separator once two-tab-only items are hidden.
+  bool has_visible_item_before = false;
+  for (size_t i = 0; i < index; ++i) {
+    if (GetTypeAt(i) != ui::MenuModel::TYPE_SEPARATOR &&
+        SplitTabMenuModel::IsVisibleAt(i)) {
+      has_visible_item_before = true;
+      break;
+    }
+  }
+  bool has_visible_item_after = false;
+  for (size_t i = index + 1; i < GetItemCount(); ++i) {
+    if (GetTypeAt(i) == ui::MenuModel::TYPE_SEPARATOR) {
+      break;
+    }
+    if (SplitTabMenuModel::IsVisibleAt(i)) {
+      has_visible_item_after = true;
+      break;
+    }
+  }
+  return has_visible_item_before && has_visible_item_after &&
+         SplitTabMenuModel::IsVisibleAt(index);
+}
+
+size_t BraveSplitTabMenuModel::GetTabCountInSplit() const {
+  return tab_strip_model_->GetSplitData(GetSplitTabId())->ListTabs().size();
+}
+
+bool BraveSplitTabMenuModel::IsCommandForTwoTabSplitOnly(int command_id) const {
+  return command_id == GetCommandIdInt(CommandId::kReversePosition) ||
+         command_id == GetCommandIdInt(CommandId::kCloseStartTab) ||
+         command_id == GetCommandIdInt(CommandId::kCloseEndTab) ||
+         command_id == GetCommandIdInt(CommandId::kToggleLinkState);
 }
 
 const gfx::VectorIcon& BraveSplitTabMenuModel::GetReversePositionIcon(

@@ -6,6 +6,7 @@
 #ifndef BRAVE_BROWSER_UI_TABS_BRAVE_SPLIT_TAB_MENU_MODEL_H_
 #define BRAVE_BROWSER_UI_TABS_BRAVE_SPLIT_TAB_MENU_MODEL_H_
 
+#include <cstddef>
 #include <string>
 
 #include "chrome/browser/ui/tabs/split_tab_menu_model.h"
@@ -21,9 +22,18 @@ class BraveSplitTabMenuModel : public SplitTabMenuModel {
   std::u16string GetLabelForCommandId(int command_id) const override;
   ui::ImageModel GetIconForCommandId(int command_id) const override;
   bool IsItemForCommandIdDynamic(int command_id) const override;
+  bool IsCommandIdVisible(int command_id) const override;
+  void ExecuteCommand(int command_id, int event_flags) override;
+  bool IsVisibleAt(size_t index) const override;
   const gfx::VectorIcon& GetReversePositionIcon(
       split_tabs::SplitTabActiveLocation active_split_tab_location)
       const override;
+
+ private:
+  size_t GetTabCountInSplit() const;
+
+  // Returns true for commands that assume the split holds exactly two tabs.
+  bool IsCommandForTwoTabSplitOnly(int command_id) const;
 };
 
 #endif  // BRAVE_BROWSER_UI_TABS_BRAVE_SPLIT_TAB_MENU_MODEL_H_

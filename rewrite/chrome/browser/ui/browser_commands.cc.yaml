@@ -83,3 +83,34 @@ substitutions:
         \1 ||
               static_cast<BraveTabStripModel*>(browser->GetTabStripModel())
                   ->IsOnlyActiveTabAndTreeDescendantsSelected()) {
+
+  - description: |-
+      Brave splits can hold more than two tabs, so compare the selection with
+      the size of the active tab's split in ReloadInternal().
+    regex:
+      re_pattern: |-
+        (void ReloadInternal\(.*?selection_model\(\)\.size\(\) >)\s*\(active_tab->IsSplit\(\) \? 2 : 1\);
+      re_flags: [DOTALL]
+      replace: |-
+        \1
+                                BraveGetSplitTabCount(tab_strip_model, active_tab);
+
+  - description: |-
+      Brave splits can hold more than two tabs, so compare the selection with
+      the size of the active tab's split in CloseTab().
+    regex:
+      re_pattern: |-
+        (const bool only_active_split_tab_selected =\s*active_tab->IsSplit\(\) &&\s*browser->GetTabStripModel\(\)->selection_model\(\)\.size\(\) ==) 2;
+      replace: |-
+        \1
+                  BraveGetSplitTabCount(browser->GetTabStripModel(), active_tab);
+
+  - description: |-
+      AddToNewSplit() adds the active tab back to the indices only when there
+      is a single other tab, so keep all indices for larger splits.
+    regex:
+      re_pattern: |-
+        duplicated_tab_indices\.erase\(std::find\(duplicated_tab_indices\.begin\(\),\s*duplicated_tab_indices\.end\(\),\s*active_index\)\);
+      replace: |-
+        BraveMaybeEraseActiveIndexForDuplicatedSplit(duplicated_tab_indices,
+                                                       active_index);

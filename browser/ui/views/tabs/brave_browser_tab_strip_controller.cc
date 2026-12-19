@@ -33,6 +33,7 @@
 #include "components/prefs/pref_service.h"
 #include "components/sessions/core/tab_restore_service.h"
 #include "components/split_tabs/split_tab_id.h"
+#include "components/tabs/public/split_tab_data.h"
 #include "components/tabs/public/tab_interface.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
 #include "ui/events/event.h"
@@ -120,13 +121,14 @@ void BraveBrowserTabStripController::ExecuteContextMenuCommand(
       return;
     }
 
-    // If only single split tab is activated,
-    // selection size is 2 as because upstream puts both tabs
-    // in single split view as selected. In this situation, |tab|
-    // could be in that active split view or not. Close |tab|.
+    // If only single split tab is activated, the selection holds all tabs of
+    // that split as upstream puts them in single split view as selected. In
+    // this situation, |tab| could be in that active split view or not. Close
+    // |tab|.
     const tabs::TabInterface* active_tab = model_->GetActiveTab();
     if (active_tab && active_tab->IsSplit() &&
-        model_->selection_model().size() == 2) {
+        model_->selection_model().size() ==
+            model_->GetSplitData(*active_tab->GetSplit())->ListTabs().size()) {
       tab->Close();
       return;
     }
@@ -173,6 +175,11 @@ void BraveBrowserTabStripController::ExecuteContextMenuCommand(
 
   if (command_id == TabStripModel::CommandCloseDuplicateTabs) {
     brave::CloseDuplicatesOfActiveTab(GetBrowserWindowInterface());
+    return;
+  }
+
+  if (command_id == TabStripModel::CommandAddToActiveSplit) {
+    brave::AddTabToActiveSplit(GetBrowserWindowInterface(), index);
     return;
   }
 
@@ -223,6 +230,10 @@ bool BraveBrowserTabStripController::IsContextMenuCommandEnabled(
 
   if (command_id == TabStripModel::CommandCloseDuplicateTabs) {
     return brave::HasDuplicatesOfActiveTab(GetBrowserWindowInterface());
+  }
+
+  if (command_id == TabStripModel::CommandAddToActiveSplit) {
+    return brave::CanAddTabToActiveSplit(GetBrowserWindowInterface(), index);
   }
 
   if (command_id == TabStripModel::CommandShowVerticalTabs) {

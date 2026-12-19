@@ -26,6 +26,8 @@
 #include "chrome/grit/generated_resources.h"
 #include "components/grit/brave_components_strings.h"
 #include "components/sessions/core/tab_restore_service.h"
+#include "components/split_tabs/split_tab_visual_data.h"
+#include "components/tabs/public/split_tab_data.h"
 #include "components/tabs/public/tab_interface.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/menus/simple_menu_model.h"
@@ -217,6 +219,43 @@ void BraveTabMenuModel::BuildSplitTabEntry(TabStripModel* tab_strip_model,
   SetIcon(insert_index, icon);
   if (element_id) {
     SetElementIdentifierAt(insert_index, element_id);
+  }
+
+  size_t next_index = insert_index + 1;
+  if (*split_cmd == TabStripModel::CommandSwapWithActiveSplit) {
+    // Swapping only makes sense for a split of two tabs.
+    const tabs::TabInterface* active_tab = tab_strip_model->GetActiveTab();
+    const size_t active_split_size =
+        tab_strip_model->GetSplitData(*active_tab->GetSplit())
+            ->ListTabs()
+            .size();
+    if (active_split_size != 2u) {
+      RemoveItemAt(insert_index);
+      next_index = insert_index;
+    }
+  }
+
+  auto* model = static_cast<BraveTabStripModel*>(tab_strip_model);
+  if (!model->SupportsSplitViewGrid()) {
+    return;
+  }
+
+  if (*split_cmd == TabStripModel::CommandAddToSplit) {
+    // A grid split can be made from up to kMaxTabsInSplit selected tabs, as
+    // long as none of them is already split.
+    const std::vector<int> indices =
+        model->GetTabIndicesForCommandAt(selected_index);
+    const bool has_split_tab = std::ranges::any_of(indices, [&](int index) {
+      return tab_strip_model->GetTabAtIndex(index)->IsSplit();
+    });
+    SetEnabledAt(insert_index,
+                 !indices.empty() &&
+                     indices.size() <= split_tabs::kMaxTabsInSplit &&
+                     !has_split_tab);
+  } else if (*split_cmd == TabStripModel::CommandSwapWithActiveSplit) {
+    InsertItemWithStringIdAt(next_index, TabStripModel::CommandAddToActiveSplit,
+                             IDS_TAB_CXMENU_ADD_TAB_TO_ACTIVE_SPLIT);
+    SetIcon(next_index, icon);
   }
 }
 

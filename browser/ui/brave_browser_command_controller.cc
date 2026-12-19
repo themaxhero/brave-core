@@ -632,11 +632,11 @@ void BraveBrowserCommandController::UpdateCommandForSplitView() {
   UpdateCommandEnabled(IDC_TILE_TABS, brave::CanSplitTabsWithSideBySide(
                                           base::to_address(browser_)));
 
-  const bool is_split_tabs = brave::IsSplitTabs(base::to_address(browser_));
-  for (auto command_enabled_when_tab_is_split :
-       {IDC_BREAK_TILE, IDC_SWAP_SPLIT_VIEW}) {
-    UpdateCommandEnabled(command_enabled_when_tab_is_split, is_split_tabs);
-  }
+  UpdateCommandEnabled(IDC_BREAK_TILE,
+                       brave::IsSplitTabs(base::to_address(browser_)));
+  UpdateCommandEnabled(
+      IDC_SWAP_SPLIT_VIEW,
+      brave::CanSwapTabsInSplitWithSideBySide(base::to_address(browser_)));
 }
 
 void BraveBrowserCommandController::UpdateCommandForBraveSync() {
@@ -934,9 +934,12 @@ bool BraveBrowserCommandController::ExecuteBraveCommandWithDisposition(
       break;
     }
     case IDC_TILE_TABS: {
-      brave::SplitTabsWithSideBySide(
-          base::to_address(browser_),
-          split_tabs::SplitTabCreatedSource::kToolbarButton);
+      // The selection may have changed since the command was enabled.
+      if (brave::CanSplitTabsWithSideBySide(base::to_address(browser_))) {
+        brave::SplitTabsWithSideBySide(
+            base::to_address(browser_),
+            split_tabs::SplitTabCreatedSource::kToolbarButton);
+      }
       break;
     }
     case IDC_BREAK_TILE: {
